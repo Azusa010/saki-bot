@@ -1,8 +1,8 @@
 <p align="center">
-  <img src="apps/desktop/resources/icon.png" alt="PersonalAgent" width="128" />
+  <img src="apps/desktop/resources/icon.png" alt="saki-bot" width="128" />
 </p>
 
-<h1 align="center">PersonalAgent</h1>
+<h1 align="center">saki-bot</h1>
 
 <p align="center">
   <strong>一个具备纵深安全架构的本地优先 AI 个人助理</strong><br/>
@@ -15,7 +15,7 @@
 
 <p align="center">
   <img src="https://img.shields.io/badge/platform-Windows%2010%2F11-blue" alt="Platform" />
-  <a href="https://github.com/Azusa010/personal-agent/actions/workflows/ci.yml"><img src="https://github.com/Azusa010/personal-agent/actions/workflows/ci.yml/badge.svg?branch=master" alt="CI Status" /></a>
+  <a href="https://github.com/Azusa010/saki-bot/actions/workflows/ci.yml"><img src="https://github.com/Azusa010/saki-bot/actions/workflows/ci.yml/badge.svg?branch=master" alt="CI Status" /></a>
   <img src="https://img.shields.io/badge/tests-2760%2B%20passed-brightgreen" alt="Tests" />
   <img src="https://img.shields.io/badge/gates-100%25%20passing-success" alt="Gates" />
   <img src="https://img.shields.io/badge/Electron-39-47848F?logo=electron&logoColor=white" alt="Electron" />
@@ -29,7 +29,7 @@
 
 ## 项目概述
 
-PersonalAgent 是一款运行在 Windows 桌面端的 **本地优先 AI 个人助理**。它通过自然语言交互驱动一个完整的 Agent 工作流——规划、执行、验证、总结——在用户授权的文件系统范围内自主完成文档处理、文件管理、代码执行、知识检索、日程提醒等任务。
+saki-bot（原 PersonalAgent）是一款运行在 Windows 桌面端的 **本地优先 AI 个人助理**。它通过自然语言交互驱动一个完整的 Agent 工作流——规划、执行、验证、总结——在用户授权的文件系统范围内自主完成文档处理、文件管理、代码执行、知识检索、日程提醒等任务。
 
 **核心设计：Electron（TypeScript）是唯一可信运行时。** 所有路径校验、权限判定与副作用执行均在 Electron 主进程完成；Python 仅负责 Agent Loop 与模型交互，两者以 stdio NDJSON JSON-RPC 通信。这意味着即使 LLM 产生恶意工具调用，也无法突破 TypeScript 侧的安全边界。
 
@@ -138,7 +138,7 @@ personal-agent/
 ## 系统架构
 
 <p align="center">
-  <img src="docs/images/architecture.svg" alt="PersonalAgent 系统全景架构图 (Archify)" width="100%" />
+  <img src="docs/images/architecture.svg" alt="saki-bot 系统全景架构图 (Archify)" width="100%" />
 </p>
 
 <p align="center">

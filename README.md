@@ -1,8 +1,8 @@
 <p align="center">
-  <img src="apps/desktop/resources/icon.png" alt="PersonalAgent" width="128" />
+  <img src="apps/desktop/resources/icon.png" alt="saki-bot" width="128" />
 </p>
 
-<h1 align="center">PersonalAgent</h1>
+<h1 align="center">saki-bot</h1>
 
 <p align="center">
   <strong>A local-first AI personal assistant with defense-in-depth security</strong><br/>
@@ -15,7 +15,7 @@
 
 <p align="center">
   <img src="https://img.shields.io/badge/platform-Windows%2010%2F11-blue" alt="Platform" />
-  <a href="https://github.com/Azusa010/personal-agent/actions/workflows/ci.yml"><img src="https://github.com/Azusa010/personal-agent/actions/workflows/ci.yml/badge.svg?branch=master" alt="CI Status" /></a>
+  <a href="https://github.com/Azusa010/saki-bot/actions/workflows/ci.yml"><img src="https://github.com/Azusa010/saki-bot/actions/workflows/ci.yml/badge.svg?branch=master" alt="CI Status" /></a>
   <img src="https://img.shields.io/badge/tests-2760%2B%20passed-brightgreen" alt="Tests" />
   <img src="https://img.shields.io/badge/gates-100%25%20passing-success" alt="Gates" />
   <img src="https://img.shields.io/badge/Electron-39-47848F?logo=electron&logoColor=white" alt="Electron" />
@@ -29,7 +29,7 @@
 
 ## Overview
 
-PersonalAgent is a **local-first AI personal assistant** that runs on the Windows desktop. Natural-language requests drive a complete agent workflow — plan, execute, verify, summarize — so the assistant can autonomously handle document processing, file management, code execution, knowledge retrieval, and scheduled reminders, strictly within the filesystem scope the user has authorized.
+saki-bot (formerly PersonalAgent) is a **local-first AI personal assistant** that runs on the Windows desktop. Natural-language requests drive a complete agent workflow — plan, execute, verify, summarize — so the assistant can autonomously handle document processing, file management, code execution, knowledge retrieval, and scheduled reminders, strictly within the filesystem scope the user has authorized.
 
 **Core design principle: Electron (TypeScript) is the only trusted runtime.** All path validation, permission decisions, and side effects happen in the Electron main process. Python only owns the agent loop and model interaction; the two communicate over stdio NDJSON JSON-RPC. Even if the LLM emits a malicious tool call, it cannot breach the TypeScript-side security boundary.
 
@@ -138,7 +138,7 @@ personal-agent/
 ## Architecture
 
 <p align="center">
-  <img src="docs/images/architecture.svg" alt="PersonalAgent system architecture (Archify)" width="100%" />
+  <img src="docs/images/architecture.svg" alt="saki-bot system architecture (Archify)" width="100%" />
 </p>
 
 <p align="center">
