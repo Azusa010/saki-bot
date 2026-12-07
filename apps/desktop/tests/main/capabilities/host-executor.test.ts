@@ -1,4 +1,4 @@
-import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { access, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -19,7 +19,7 @@ import {
   listVisibleCapabilities,
   resetHostExecutorWiring
 } from '../../../src/main/capabilities/host-executor'
-import { beginTask, endTask } from '../../../src/main/policy/task-context'
+import { beginTask, cancelActiveTask, endTask } from '../../../src/main/policy/task-context'
 import { deriveScopeFromPlan, extendedScope } from '../../../src/main/capabilities/scope'
 import type { BoundArgs } from '../../../src/main/policy/argument-binders'
 import type {
@@ -128,6 +128,61 @@ describe('executeCapability: IPC 网关', () => {
 })
 
 describe('executeHostTool: supervisor 网关', () => {
+  it('批准复查期间取消任务，宿主不会写入磁盘', async () => {
+    const task = beginTask('task-host', '创建目录', WRITE_FIRST_PLAN)
+    const verify = vi.fn(async () => {
+      cancelActiveTask()
+      return { ok: true as const }
+    })
+    configureHostExecutor({
+      permission: { gate: { request: async () => ({ approved: true }), verify } }
+    })
+    try {
+      const path = join(dir, 'Reading')
+      const outcome = await executeHostTool(
+        hostParams('tc-cancel', 'filesystem_create_dir', { path })
+      )
+      expect(verify).toHaveBeenCalledOnce()
+      expect(outcome).toMatchObject({ ok: false, code: ERROR_CODE.NO_ACTIVE_TASK })
+      expect(task.executedCalls).toBe(0)
+      await expect(access(path)).rejects.toMatchObject({ code: 'ENOENT' })
+    } finally {
+      resetHostExecutorWiring()
+    }
+  })
+
+  it('幂等登记后取消任务，结束执行记录且不写入磁盘', async () => {
+    beginTask('task-host', '创建目录', WRITE_FIRST_PLAN)
+    const executions = {
+      insert: vi.fn(() => cancelActiveTask()),
+      findByKey: () => null,
+      findByTaskId: () => [],
+      transition: vi.fn()
+    }
+    configureHostExecutor({
+      permission: {
+        gate: { request: async () => ({ approved: true }), verify: async () => ({ ok: true }) }
+      },
+      idempotency: { executions }
+    })
+    try {
+      const path = join(dir, 'Reading')
+      const outcome = await executeHostTool(
+        hostParams('tc-cancel-attempt', 'filesystem_create_dir', { path })
+      )
+      expect(executions.insert).toHaveBeenCalledOnce()
+      expect(executions.transition).toHaveBeenCalledWith(
+        expect.stringContaining('task-host:filesystem_create_dir:'),
+        'failed',
+        expect.any(String)
+      )
+      expect(outcome).toMatchObject({ ok: false, code: ERROR_CODE.NO_ACTIVE_TASK })
+      await expect(access(path)).rejects.toMatchObject({ code: 'ENOENT' })
+    } finally {
+      resetHostExecutorWiring()
+    }
+  })
+
   it('与 executeCapability 对同一输入给同样结果（READ 部分）', async () => {
     // 两个入口共用同一个 retriever 与同一张能力表，只差 origin 与 Scope 的写权限：
     // READ 结果不一致就说明分发漂了，TEST-005 的「单一关口」也就不成立。
@@ -200,7 +255,7 @@ describe('executeHostTool: supervisor 网关', () => {
 })
 
 describe('listVisibleCapabilities: 握手时下发的清单', () => {
-  it('包含全部 22 个暴露给 Agent 的能力，且排除了内部 notification_send', () => {
+  it('包含全部 21 个暴露给 Agent 的能力，且排除了内部 notification_send', () => {
     expect(listVisibleCapabilities().map((c) => c.name)).toEqual([
       'filesystem_list',
       'read_document',
@@ -214,6 +269,7 @@ describe('listVisibleCapabilities: 握手时下发的清单', () => {
       'skill_search',
       'skill_read',
       'web_search',
+      'web_fetch',
       'filesystem_create_dir',
       'filesystem_move',
       'file_write',
@@ -221,7 +277,7 @@ describe('listVisibleCapabilities: 握手时下发的清单', () => {
       'scheduler_create',
       'terminal_execute',
       'code_interpreter',
-      'viking_write_l2',
+      'viking_write_l2'
     ])
   })
 

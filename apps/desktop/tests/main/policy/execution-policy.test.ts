@@ -325,9 +325,7 @@ describe('execution-policy：ActionAlignment', () => {
   it('计划里的能力用完之后再来一次 -> ACTION_NOT_ALIGNED', async () => {
     beginTask(TASK_ID, '整理 PDF', PLAN)
     await agentPolicy().evaluate(params('tc-14', 'filesystem_list', { rootId: 'workspace' }))
-    await agentPolicy().evaluate(
-      params('tc-15', 'read_document', { path: join(dir, 'a.pdf') })
-    )
+    await agentPolicy().evaluate(params('tc-15', 'read_document', { path: join(dir, 'a.pdf') }))
 
     const extra = await agentPolicy().evaluate(
       params('tc-16', 'filesystem_list', { rootId: 'workspace' })
@@ -439,6 +437,7 @@ describe('execution-policy：挂起等批准', () => {
       taskId: TASK_ID,
       toolCallId: 'tc-40',
       capability: 'filesystem_move',
+      signal: currentTask()?.signal,
       bound: {
         args: moveArgs(),
         paths: { source: `${realRoot}/a.pdf`, target: `${realRoot}/Reading/a.pdf` }
@@ -497,6 +496,26 @@ describe('execution-policy：挂起等批准', () => {
 
     expect(out.allowed).toBe(true)
     expect(tasks.calls.map((c) => c[1])).toEqual(['waiting_permission', 'running'])
+  })
+
+  it('结束原任务后拒绝迟到的批准，即使复用了同一个 taskId', async () => {
+    const original = beginTask(TASK_ID, '原任务', MOVE_PLAN)
+    const gate = makeGate({ approved: true }, { hold: true })
+    const tasks = taskPort()
+    const evaluating = policyWithGate(gate.gate, { tasks: tasks.port }).evaluate(
+      params('tc-late', 'filesystem_move', moveArgs())
+    )
+    await vi.waitFor(() => expect(gate.inputs).toHaveLength(1))
+    endTask()
+    const next = beginTask(TASK_ID, '新任务', MOVE_PLAN)
+    gate.release({ approved: true })
+
+    expect(await evaluating).toMatchObject({ allowed: false, code: ERROR_CODE.NO_ACTIVE_TASK })
+    expect(gate.inputs[0].signal).toBe(original.signal)
+    expect(original.signal.aborted).toBe(true)
+    expect(gate.verifyCalls).toHaveLength(0)
+    expect(tasks.calls.map((call) => call[1])).toEqual(['waiting_permission'])
+    expect(next.executedCalls).toBe(0)
   })
 
   it('拒绝 -> PERMISSION_DENIED，任务仍推回 running，不计数', async () => {
@@ -666,16 +685,15 @@ describe('execution-policy：放行产物', () => {
     expect(out.call.bound.paths['path']).toBe(`${realRoot}/a.pdf`)
   })
 
-  it('taskId 来自 scope 而不是当前任务', async () => {
-    // 两者在生产上相等，但来源必须是 scope：host-executor 用的是 BOOTSTRAP_SCOPE，
-    // 与 run-task 生成的 taskId 不是一回事。写错来源会让 Permission 绑到错的任务上。
+  it('scope 的任务与活动任务不同时拒绝放行', async () => {
     beginTask('task-other', '整理 PDF', PLAN)
 
     const out = await agentPolicy().evaluate(
       params('tc-25', 'filesystem_list', { rootId: 'workspace' })
     )
 
-    expect(out.allowed && out.call.taskId).toBe(TASK_ID)
+    expect(out).toMatchObject({ allowed: false, code: ERROR_CODE.NO_ACTIVE_TASK })
+    expect(currentTask()?.executedCalls).toBe(0)
   })
 
   it('filesystem_list 的 bound.paths 为空：rootId 不是路径', async () => {

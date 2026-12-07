@@ -1,8 +1,14 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { LoaderCircle, Sparkles } from 'lucide-react'
 import type { MessageView } from '../../../shared/ipc-contract'
+import { PRODUCT_NAME } from '../../../shared/product-name'
 import { ScrollPinButton, TextShimmer, ThoughtChainViewer, useScrollAnchor } from '../thought-chain'
-import { extractFacts, getTimelineStepCount, type LiveStreamState } from '../view-model'
+import {
+  extractFacts,
+  getTimelineStepCount,
+  type LiveStreamState,
+  type ThinkingSegment
+} from '../view-model'
+import { AsciiEmptyState, AsciiSpinner } from './AsciiPrimitives'
 import { MarkdownContent } from './MarkdownContent'
 import { useSmoothText } from '../lib/use-smooth-text'
 import { cn } from '@renderer/lib/utils'
@@ -16,6 +22,7 @@ export interface MessageStreamProps {
   feedback: string | null
   agentName?: string
   thinkingByTaskId?: Record<string, string>
+  thinkingSegmentsByTaskId?: Record<string, ThinkingSegment[]>
   /** 正在打字的那个任务：流式块与正式消息都接同一条平滑曲线，换场不蹦字 */
   typingTaskId?: string | null
 }
@@ -24,22 +31,34 @@ export interface MessageStreamProps {
 function AssistantMessage({
   message,
   cachedThinking,
+  thinkingSegments,
   streamedBody
 }: {
   message: MessageView
   cachedThinking?: string
+  thinkingSegments?: readonly ThinkingSegment[]
   /** 刚完成的任务由顶层的打字曲线喂正文前缀；追平后与 message.text 相同 */
   streamedBody?: string
 }): React.JSX.Element {
   const timeline = message.timeline
   const facts = timeline === null ? [] : extractFacts(timeline.events)
   const stepsCount = getTimelineStepCount(timeline)
-  const hasTrajectory = (timeline !== null && stepsCount > 0) || Boolean(cachedThinking)
+  const hasTrajectory =
+    (timeline !== null && stepsCount > 0) ||
+    Boolean(cachedThinking) ||
+    (thinkingSegments !== undefined && thinkingSegments.length > 0)
   const bodyText = streamedBody ?? message.text
 
   return (
     <div className="w-full space-y-3 text-[13.5px] leading-[1.85]">
-      {hasTrajectory && <ThoughtChainViewer timeline={timeline} cachedThinking={cachedThinking} />}
+      {hasTrajectory && (
+        <ThoughtChainViewer
+          timeline={timeline}
+          cachedThinking={cachedThinking}
+          thinkingSegments={thinkingSegments}
+          isStreaming={false}
+        />
+      )}
 
       <div className="space-y-3 text-foreground/95">
         <MarkdownContent content={bodyText} />
@@ -47,7 +66,9 @@ function AssistantMessage({
         {facts.length > 0 && (
           <div className="border-t border-dashed border-border pt-2.5">
             <p className="m-0 mb-1.5 flex items-center gap-1.5 text-[10.5px] text-muted-foreground">
-              <span className="inline-block size-[3px] rounded-full bg-muted-foreground/60" />
+              <span aria-hidden="true" className="font-mono text-gold">
+                ::
+              </span>
               以下结论来自本地文件，可逐条核对
             </p>
             <ul className="m-0 list-none space-y-1 p-0 text-[12.5px] text-muted-foreground">
@@ -57,7 +78,7 @@ function AssistantMessage({
                   {fact.pageRefs.map((page) => (
                     <span
                       key={page}
-                      className="inline-flex rounded border border-info/25 bg-info/10 px-1 py-[0.5px] font-mono text-[10px] text-info"
+                      className="inline-flex rounded-full bg-tonal px-2 py-0.5 font-mono text-[10px] text-tonal-foreground"
                     >
                       p.{page}
                     </span>
@@ -72,10 +93,10 @@ function AssistantMessage({
   )
 }
 
-function AssistantAvatar(): React.JSX.Element {
+function AssistantAvatar({ streaming = false }: { streaming?: boolean }): React.JSX.Element {
   return (
-    <div className="mt-0.5 grid size-6 shrink-0 place-items-center rounded-[7px] bg-foreground text-background">
-      <Sparkles size={12} strokeWidth={2.2} />
+    <div className="mt-0.5 grid size-7 shrink-0 place-items-center rounded-full bg-tonal font-mono text-[12px] text-tonal-foreground shadow-xs">
+      {streaming ? <AsciiSpinner /> : <span aria-hidden="true">◈</span>}
     </div>
   )
 }
@@ -86,9 +107,10 @@ export function MessageStream({
   streamState,
   messagesError,
   feedback,
-  agentName = 'Personal Agent',
+  agentName = PRODUCT_NAME,
   thinkingByTaskId,
-  typingTaskId,
+  thinkingSegmentsByTaskId,
+  typingTaskId
 }: MessageStreamProps): React.JSX.Element {
   const { containerRef, hasNewContentBelow, scrollToBottom, notifyContentGrowth } =
     useScrollAnchor()
@@ -117,6 +139,12 @@ export function MessageStream({
   useEffect(() => {
     notifyContentGrowth()
   }, [messages, pendingText, feedback, streamState, notifyContentGrowth])
+
+  useEffect(() => {
+    if (messages.length === 0 && !waiting) {
+      scrollToBottom(false)
+    }
+  }, [messages.length, waiting, scrollToBottom])
 
   /* ── 消息轨(ZCode 式):每条 User 消息一格,点击跳转,滚动时指示当前位置 ── */
   const userTurns = useMemo(
@@ -182,9 +210,7 @@ export function MessageStream({
           )}
           {messages.length === 0 && !waiting && messagesError === null && (
             <div className="flex min-h-[40vh] items-center justify-center">
-              <p className="m-0 text-[13px] text-muted-foreground">
-                问点什么，需要动文件的操作会先请你批准。
-              </p>
+              <AsciiEmptyState kind="chat" message="问点什么，需要动文件的操作会先请你批准。" />
             </div>
           )}
 
@@ -199,7 +225,7 @@ export function MessageStream({
                   >
                     <div
                       className={cn(
-                        'max-w-[80%] rounded-[16px] bg-muted px-4 py-2.5 text-[13.5px] leading-relaxed text-foreground',
+                        'max-w-[82%] rounded-[22px] rounded-tr-[6px] bg-surface-high px-4 py-2.5 text-[14px] leading-relaxed text-foreground shadow-xs',
                         flashSeq === message.seq && 'msg-flash'
                       )}
                     >
@@ -212,6 +238,8 @@ export function MessageStream({
               const taskId = message.taskId ?? message.timeline?.task.id ?? null
               const cachedThinking =
                 taskId && thinkingByTaskId ? thinkingByTaskId[taskId] : undefined
+              const thinkingSegments =
+                taskId && thinkingSegmentsByTaskId ? thinkingSegmentsByTaskId[taskId] : undefined
 
               return (
                 <Fragment key={message.seq}>
@@ -224,6 +252,7 @@ export function MessageStream({
                       <AssistantMessage
                         message={message}
                         cachedThinking={cachedThinking}
+                        thinkingSegments={thinkingSegments}
                         streamedBody={
                           taskId !== null && taskId === typingTaskId ? smoothBody : undefined
                         }
@@ -239,12 +268,12 @@ export function MessageStream({
             {waiting && typedMessage === null && (
               <>
                 <div className="flex justify-end">
-                  <div className="max-w-[80%] rounded-[16px] bg-muted px-4 py-2.5 text-[13.5px] leading-relaxed text-foreground">
+                  <div className="max-w-[82%] rounded-[22px] rounded-tr-[6px] bg-surface-high px-4 py-2.5 text-[14px] leading-relaxed text-foreground shadow-xs">
                     {pendingText}
                   </div>
                 </div>
                 <article className="flex items-start gap-3">
-                  <AssistantAvatar />
+                  <AssistantAvatar streaming />
                   <div className="min-w-0 flex-1">
                     <div className="mb-1 text-[11.5px] font-medium text-foreground">
                       {agentName}
@@ -254,7 +283,16 @@ export function MessageStream({
                       streamState.reply ||
                       (streamState.events && streamState.events.length > 0)) ? (
                       <>
-                        <ThoughtChainViewer liveStream={streamState} isStreaming />
+                        <ThoughtChainViewer
+                          liveStream={streamState}
+                          isStreaming
+                          hasReplyStarted={Boolean(smoothBody)}
+                          thinkingSegments={
+                            streamState.taskId && thinkingSegmentsByTaskId
+                              ? thinkingSegmentsByTaskId[streamState.taskId]
+                              : undefined
+                          }
+                        />
                         {smoothBody && (
                           <div className="mt-3 text-[13.5px] leading-[1.85] text-foreground/95">
                             <MarkdownContent content={smoothBody} />
@@ -263,10 +301,7 @@ export function MessageStream({
                       </>
                     ) : (
                       <div className="flex select-none items-center gap-1.5 py-0.5">
-                        <LoaderCircle
-                          size={12}
-                          className="shrink-0 animate-spin text-muted-foreground"
-                        />
+                        <AsciiSpinner className="text-[13px] text-gold" />
                         <TextShimmer duration={1.2} className="text-[12.5px] font-[450]">
                           正在理解你的请求…
                         </TextShimmer>
@@ -284,29 +319,37 @@ export function MessageStream({
         </div>
       </div>
 
-      {/* 消息轨:竖排在左缘留白里,悬停拉长浮出提示,点击跳转 */}
+      {/* 消息轨:竖排在左缘留白里,ASCII 刻度指示当前位置,点击跳转 */}
       {userTurns.length > 0 && (
         <nav
           aria-label="消息导航"
-          className="absolute left-2 top-1/2 z-10 flex -translate-y-1/2 flex-col items-center gap-2.5"
+          className="absolute left-2 top-1/2 z-10 flex -translate-y-1/2 flex-col items-center gap-1.5"
         >
-          {userTurns.map((seq) => (
-            <button
-              key={seq}
-              type="button"
-              title="跳转到这条消息"
-              aria-label={'跳转到第 ' + seq + ' 条消息'}
-              onClick={() => jumpToMessage(seq)}
-              className={cn(
-                'h-[2px] w-2.5 rounded-full transition-all duration-150 hover:w-4',
-                railActive === seq ? 'bg-info' : 'bg-muted-foreground/25 hover:bg-info'
-              )}
-            />
-          ))}
+          {userTurns.map((seq) => {
+            const active = railActive === seq
+            return (
+              <button
+                key={seq}
+                type="button"
+                title="跳转到这条消息"
+                aria-label={'跳转到第 ' + seq + ' 条消息'}
+                onClick={() => jumpToMessage(seq)}
+                className={cn(
+                  'grid size-4 place-items-center rounded-full font-mono text-[10px] transition-colors',
+                  active ? 'text-gold' : 'text-muted-foreground/40 hover:text-gold'
+                )}
+              >
+                <span aria-hidden="true">{active ? '◈' : '·'}</span>
+              </button>
+            )
+          })}
         </nav>
       )}
 
-      <ScrollPinButton visible={hasNewContentBelow} onClick={() => scrollToBottom(true)} />
+      <ScrollPinButton
+        visible={hasNewContentBelow && (messages.length > 0 || waiting)}
+        onClick={() => scrollToBottom(true)}
+      />
     </div>
   )
 }

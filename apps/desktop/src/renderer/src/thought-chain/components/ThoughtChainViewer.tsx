@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react'
 import type { TaskTimeline } from '../../../../shared/ipc-contract'
-import type { LiveStreamState } from '../../view-model'
+import type { LiveStreamState, ThinkingSegment } from '../../view-model'
 import { stepsToFlowLines } from '../flow'
 import { streamStateToSteps, timelineToSteps } from '../transformer'
 import type { ToolStepView } from '../types'
@@ -10,35 +10,37 @@ export interface ThoughtChainViewerProps {
   timeline?: TaskTimeline | null
   liveStream?: LiveStreamState | null
   isStreaming?: boolean
+  hasReplyStarted?: boolean
   cachedThinking?: string
+  thinkingSegments?: readonly ThinkingSegment[]
   onRetryStep?: (step: ToolStepView) => void
   className?: string
 }
 
 /**
- * 执行轨迹的入口：把时间线/流式状态转成步骤，再翻成「几句人话」。
- *
- * 旧稿在这里铺一组步骤卡片（思考卡、工具卡、子代理卡、审查卡），
- * 每一张都有边框、图标和折叠头；新稿砍掉这一层容器，
- * 只留下叙述——一行一件事，工具名作为旁注淡在行尾。
- * 需要核对原始参数时，点那一行即可打开 RawSpanDialog。
+ * 执行轨迹的入口：把时间线/流式状态转成步骤，再翻成可自动折叠的叙述流。
  */
 export const ThoughtChainViewer: React.FC<ThoughtChainViewerProps> = ({
   timeline = null,
   liveStream = null,
+  isStreaming = false,
+  hasReplyStarted = false,
   cachedThinking,
+  thinkingSegments,
   className = ''
 }) => {
   const lines = useMemo(() => {
     const steps = liveStream
-      ? streamStateToSteps(liveStream)
+      ? streamStateToSteps(liveStream, thinkingSegments)
       : timeline
-        ? timelineToSteps(timeline, cachedThinking)
+        ? timelineToSteps(timeline, cachedThinking, thinkingSegments)
         : []
     return stepsToFlowLines(steps)
-  }, [timeline, liveStream, cachedThinking])
+  }, [timeline, liveStream, cachedThinking, thinkingSegments])
 
   if (lines.length === 0) return null
 
-  return <StepFlow lines={lines} className={className} />
+  const autoExpand = Boolean(isStreaming) && !hasReplyStarted
+
+  return <StepFlow lines={lines} autoExpand={autoExpand} className={className} />
 }

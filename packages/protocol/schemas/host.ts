@@ -23,11 +23,13 @@ export const CapabilityId = z.enum([
   "skill_search",
   "skill_read",
   "web_search",
+  "web_fetch",
   "file_read",
   "file_write",
   "file_edit",
 ]);
 export const WEB_SEARCH_CAPABILITY = CapabilityId.enum["web_search"];
+export const WEB_FETCH_CAPABILITY = CapabilityId.enum["web_fetch"];
 export const READ_DOCUMENT_CAPABILITY = CapabilityId.enum["read_document"];
 export const TERMINAL_EXECUTE_CAPABILITY =
   CapabilityId.enum["terminal_execute"];

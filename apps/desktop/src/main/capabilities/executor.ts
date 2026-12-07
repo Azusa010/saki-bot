@@ -92,6 +92,9 @@ export function createExecutor(
     }
 
     const call = decision.call
+    if (call.taskSignal?.aborted) {
+      return fail(ERROR_CODE.NO_ACTIVE_TASK, `任务已结束，取消 ${params.capability}`)
+    }
     // 没接幂等 store，或不是 WRITE 能力（只读无副作用）→ 直接执行，维持原行为。
     // scheduler_create 虽是 WRITE 但不进这道关：它的副作用是库内一行而不是
     // 文件系统，reminders.task_id UNIQUE + 执行体内按 idempotencyKey 比对已经
@@ -106,7 +109,9 @@ export function createExecutor(
       // skip（已成功）或 reject（矛盾态）都直接返回结果，不跑副作用。
       return before.result
     }
-    const outcome = await runCapability(call, scheduler, knowledge, memory)
+    const outcome = call.taskSignal?.aborted
+      ? fail(ERROR_CODE.NO_ACTIVE_TASK, `任务已结束，取消 ${params.capability}`)
+      : await runCapability(call, scheduler, knowledge, memory)
     afterExecute(deps, before.key, outcome)
     return outcome
   }

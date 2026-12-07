@@ -17,6 +17,7 @@ import type { PermissionDecision, PermissionRecord } from '../../../shared/ipc-c
 import { PERMISSION_NEVER_EXPIRES_AT } from '../../../shared/domain'
 import { describeReminderPreview, formatOccurredAt } from '../view-model'
 import { Button } from './ui/button'
+import { AsciiProgressBar } from './AsciiPrimitives'
 import { cn } from '@renderer/lib/utils'
 
 export interface PermissionCardProps {
@@ -144,7 +145,7 @@ function SmartArgumentsPreview({
     const charCount = content.length
 
     return (
-      <div className="space-y-1.5 rounded-lg border border-border/80 bg-card overflow-hidden">
+      <div className="space-y-1.5 rounded-2xl border border-border/80 bg-card overflow-hidden">
         <div className="flex items-center justify-between px-3 py-2 bg-muted/40 border-b border-border/60 text-[11px]">
           <div className="flex items-center gap-2 text-foreground font-medium">
             <FileText size={13} className="text-muted-foreground" />
@@ -202,10 +203,10 @@ function SmartArgumentsPreview({
     const newStr = parsed['newString']
 
     return (
-      <div className="space-y-2 rounded-lg border border-border/80 bg-card p-3">
+      <div className="space-y-2 rounded-2xl border border-border/80 bg-card p-3">
         <div className="text-[11px] font-medium text-foreground">文本变更对比</div>
         <div className="space-y-2 text-[11px] font-mono">
-          <div className="rounded-md border border-rose-500/20 bg-rose-500/5 p-2.5">
+          <div className="rounded-xl border border-rose-500/20 bg-rose-500/5 p-2.5">
             <div className="text-[10px] uppercase font-bold text-rose-600 dark:text-rose-400 mb-1">
               - 待替换原文本
             </div>
@@ -213,7 +214,7 @@ function SmartArgumentsPreview({
               {oldStr}
             </pre>
           </div>
-          <div className="rounded-md border border-emerald-500/20 bg-emerald-500/5 p-2.5">
+          <div className="rounded-xl border border-emerald-500/20 bg-emerald-500/5 p-2.5">
             <div className="text-[10px] uppercase font-bold text-emerald-600 dark:text-emerald-400 mb-1">
               + 替换后新文本
             </div>
@@ -230,7 +231,7 @@ function SmartArgumentsPreview({
   if (capability === 'terminal_execute' && parsed && typeof parsed['command'] === 'string') {
     const cmd = parsed['command']
     return (
-      <div className="space-y-1.5 rounded-lg border border-border/80 bg-zinc-950 p-3 text-zinc-100 font-mono text-[12px] shadow-inner">
+      <div className="space-y-1.5 rounded-2xl border border-border/80 bg-zinc-950 p-3 text-zinc-100 font-mono text-[12px] shadow-inner">
         <div className="flex items-center justify-between text-[11px] text-zinc-400 border-b border-zinc-800 pb-1.5 mb-2">
           <span>终端命令</span>
           <button
@@ -254,7 +255,7 @@ function SmartArgumentsPreview({
   const formattedJson = parsed ? JSON.stringify(parsed, null, 2) : argsCanonical
 
   return (
-    <div className="space-y-1.5 rounded-lg border border-border/80 bg-card overflow-hidden">
+    <div className="space-y-1.5 rounded-2xl border border-border/80 bg-card overflow-hidden">
       <div className="flex items-center justify-between px-3 py-1.5 bg-muted/40 border-b border-border/60 text-[11px]">
         <span className="text-muted-foreground font-mono">参数详情</span>
         <button
@@ -375,14 +376,30 @@ export function PermissionCard({ permission, onDecide }: PermissionCardProps): R
       <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 h-24 bg-gradient-to-t from-background via-background/70 to-transparent" />
 
       <div className="pointer-events-none absolute inset-x-0 bottom-0 z-30 flex justify-center px-6">
-        <div className="pointer-events-auto w-full max-w-[760px] overflow-hidden rounded-t-[16px] border border-b-0 border-input bg-card bg-[linear-gradient(180deg,var(--amber-tint)_0,transparent_104px)] shadow-[0_-1px_2px_rgba(9,9,11,0.04),0_-24px_56px_-30px_rgba(9,9,11,0.34)] dark:shadow-[0_-1px_2px_rgba(0,0,0,0.4),0_-24px_56px_-30px_rgba(0,0,0,0.8)]">
-          <div className="grid h-3.5 place-items-center">
-            <span className="block h-[3px] w-[30px] rounded-full bg-border" />
+        <div className="pointer-events-auto w-full max-w-[740px] overflow-hidden rounded-t-[28px] m3-squircle border border-b-0 border-gold/50 bg-surface-high shadow-[var(--elevation-3)]">
+          <div className="border-b border-border/60 bg-surface-container px-5 pb-2 pt-2.5">
+            <div className="mx-auto mb-1.5 h-1 w-9 rounded-full bg-muted-foreground/30" />
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-mono text-[10px] tracking-[0.08em] text-gold">
+                :: [!] APPROVAL REQUIRED
+              </span>
+              {unbounded ? (
+                <span className="font-mono text-[10px] text-gold">[ ∞ ]</span>
+              ) : (
+                <AsciiProgressBar
+                  value={remainingSec}
+                  max={totalSec}
+                  width={10}
+                  label="批准窗口剩余时间"
+                  className="text-[10px] text-gold"
+                />
+              )}
+            </div>
           </div>
 
           {/* 标题：琥珀图标 + 一句问句 + 倒计时 */}
-          <div className="flex items-start gap-2.5 px-[18px] pb-2.5">
-            <div className="grid size-[30px] shrink-0 place-items-center rounded-[9px] border border-[var(--amber-line)] bg-[var(--amber-tint)] text-[var(--amber-strong)]">
+          <div className="flex items-start gap-2.5 px-[18px] pb-2.5 pt-3">
+            <div className="grid size-[32px] shrink-0 place-items-center rounded-2xl border border-[var(--amber-line)] bg-[var(--amber-tint)] text-[var(--amber-strong)]">
               <Icon size={15} />
             </div>
             <div className="min-w-0 flex-1">
@@ -434,7 +451,7 @@ export function PermissionCard({ permission, onDecide }: PermissionCardProps): R
                       {permission.sourcePaths.slice(0, 3).map((path) => (
                         <span
                           key={path}
-                          className="inline-flex items-center gap-1 rounded-[5px] border border-border bg-muted/60 px-1.5 py-[2px] font-mono text-[10px] text-muted-foreground"
+                          className="inline-flex items-center gap-1 rounded-full border border-border bg-muted/60 px-2.5 py-0.5 font-mono text-[10px] text-muted-foreground"
                           title={path}
                         >
                           <FileText size={9} className="shrink-0 text-muted-foreground" />
@@ -453,7 +470,7 @@ export function PermissionCard({ permission, onDecide }: PermissionCardProps): R
                 {permission.targetPath !== null && (
                   <Row label="目标位置">
                     <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
-                      <span className="inline-flex items-center gap-1 rounded-[5px] border border-[var(--mint-line)] bg-[var(--mint-tint)] px-1.5 py-[2px] font-mono text-[10px] break-all text-info">
+                      <span className="inline-flex items-center gap-1 rounded-full border border-[var(--mint-line)] bg-[var(--mint-tint)] px-2.5 py-0.5 font-mono text-[10px] break-all text-info">
                         <ArrowRight size={9} className="shrink-0" />
                         {permission.targetPath}
                       </span>
@@ -477,7 +494,7 @@ export function PermissionCard({ permission, onDecide }: PermissionCardProps): R
 
                 {preview.message !== null && (
                   <Row label="提醒内容">
-                    <span className="inline-block rounded-[5px] border border-border bg-muted/60 px-2 py-[3px] text-[12px] text-foreground">
+                    <span className="inline-block rounded-full border border-border bg-muted/60 px-2.5 py-0.5 text-[12px] text-foreground">
                       {preview.message}
                     </span>
                   </Row>
@@ -515,11 +532,11 @@ export function PermissionCard({ permission, onDecide }: PermissionCardProps): R
               ) : (
                 <span className="hidden items-center gap-1 sm:flex">
                   按{' '}
-                  <kbd className="rounded border border-border px-1 py-[1px] font-mono text-[9.5px] text-muted-foreground">
+                  <kbd className="rounded-md border border-border px-1.5 py-[1px] font-mono text-[9.5px] text-muted-foreground">
                     Enter
                   </kbd>{' '}
                   批准 ·{' '}
-                  <kbd className="rounded border border-border px-1 py-[1px] font-mono text-[9.5px] text-muted-foreground">
+                  <kbd className="rounded-md border border-border px-1.5 py-[1px] font-mono text-[9.5px] text-muted-foreground">
                     Esc
                   </kbd>{' '}
                   拒绝

@@ -5,6 +5,11 @@ import tailwindcss from '@tailwindcss/vite'
 
 export default defineConfig({
   main: {
+    build: {
+      rollupOptions: {
+        external: ['typescript']
+      }
+    },
     resolve: {
       alias: {
         '@personal-agent/protocol': resolve('../../packages/protocol/schemas/index.ts')

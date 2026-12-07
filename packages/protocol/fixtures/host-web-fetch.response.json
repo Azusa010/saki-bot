@@ -1,0 +1,15 @@
+{
+  "jsonrpc": "2.0",
+  "id": "call-1",
+  "result": {
+    "ok": true,
+    "url": "https://example.com/docs",
+    "finalUrl": "https://example.com/docs/",
+    "title": "Example Documentation",
+    "content": "Example Documentation\n\nThis page demonstrates readable text extraction from HTML.",
+    "contentType": "text/html; charset=utf-8",
+    "statusCode": 200,
+    "truncated": false,
+    "extract": "readable"
+  }
+}

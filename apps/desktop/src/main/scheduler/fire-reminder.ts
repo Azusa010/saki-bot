@@ -1,6 +1,7 @@
 import { ERROR_CODE } from '@personal-agent/protocol'
 
 import type { ReminderRecord } from '../../shared/domain'
+import { PRODUCT_NAME } from '../../shared/product-name'
 import type { NotificationOutcome, NotificationPort } from '../notifications/notification-port'
 import type { SqliteDatabase } from '../product-state/database'
 import type { EventRepository } from '../product-state/event-repository'
@@ -10,7 +11,7 @@ export const NOTIFICATION_SENT_EVENT = 'notification_sent'
 export const NOTIFICATION_FAILED_EVENT = 'notification_failed'
 
 /** 通知标题常量 */
-export const NOTIFICATION_TITLE = 'PersonalAgent 提醒'
+export const NOTIFICATION_TITLE = `${PRODUCT_NAME} 提醒`
 
 /** rejected 结局用的稳定错误码 */
 export const FIRE_REJECTED_CODE = ERROR_CODE.REMINDER_NOT_DUE

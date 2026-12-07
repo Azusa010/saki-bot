@@ -173,8 +173,8 @@ describe('migrate', () => {
     const db = openProductState(MEMORY_DB)
     memDb = db
 
-    expect(migrate(db, MIGRATIONS)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10])
-    expect(version(db)).toBe(10)
+    expect(migrate(db, MIGRATIONS)).toEqual(ALL_VERSIONS)
+    expect(version(db)).toBe(LATEST_VERSION)
     expect(tables(db)).toEqual(
       expect.arrayContaining([
         'tasks',
@@ -320,9 +320,9 @@ describe('migration 0005：重建 tasks 表放宽 CHECK', () => {
     memDb = db
     seedAtV4(db)
 
-    expect(migrate(db, MIGRATIONS)).toEqual([5, 6, 7, 8, 9, 10])
+    expect(migrate(db, MIGRATIONS)).toEqual(ALL_VERSIONS.filter((number) => number > 4))
 
-    expect(version(db)).toBe(10)
+    expect(version(db)).toBe(LATEST_VERSION)
     expect(db.prepare('SELECT id, goal, status, updated_at FROM tasks').all()).toEqual([
       {
         id: 't-1',

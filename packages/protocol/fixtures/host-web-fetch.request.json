@@ -1,0 +1,15 @@
+{
+  "jsonrpc": "2.0",
+  "id": "call-1",
+  "method": "host.execute_tool",
+  "params": {
+    "callId": "tc-web-fetch-1",
+    "capability": "web_fetch",
+    "arguments": {
+      "url": "https://example.com/docs",
+      "maxChars": 16000,
+      "extract": "readable",
+      "timeoutMs": 30000
+    }
+  }
+}

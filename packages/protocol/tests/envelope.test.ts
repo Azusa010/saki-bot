@@ -55,6 +55,7 @@ import {
   SkillReadParams,
   SkillReadResult,
 } from "../schemas/skills.js";
+import { WebFetchParams, WebFetchResult } from "../schemas/web-fetch.js";
 import { WebSearchParams, WebSearchResult } from "../schemas/web-search.js";
 import {
   AgentStreamNotification,
@@ -443,6 +444,25 @@ const legalCases = [
     file: "host-web-search.response.json",
     envelope: HostExecuteToolResponse,
     payload: WebSearchResult,
+    field: "result",
+  },
+  // web_fetch
+  {
+    file: "host-web-fetch.request.json",
+    envelope: HostExecuteToolRequest,
+    payload: HostExecuteToolParams,
+    field: "params",
+  },
+  {
+    file: "host-web-fetch.request.json",
+    envelope: HostExecuteToolRequest,
+    payload: WebFetchParams,
+    field: "params.arguments",
+  },
+  {
+    file: "host-web-fetch.response.json",
+    envelope: HostExecuteToolResponse,
+    payload: WebFetchResult,
     field: "result",
   },
   // knowledge_search

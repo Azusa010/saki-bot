@@ -80,7 +80,7 @@ $env:PERSONAL_AGENT_WORKSPACE_DIR = "$env:TEMP\personal-agent-demo\Workspace"
 $env:OPENAI_MODEL = "gpt-4o-mini"          # 换成你要用的模型
 $env:OPENAI_API_KEY = "sk-..."             # 只被 openai SDK 读取
 Remove-Item Env:\PERSONAL_AGENT_SCRIPT     # 真模型优先，但别留剧本免得看混
-& "$PWD\apps\desktop\dist\win-unpacked\PersonalAgent.exe"
+& "$PWD\apps\desktop\dist\win-unpacked\saki-bot.exe"
 ```
 
 - [ ] 计划与工具调用由真模型决定（步骤顺序可能略有不同，最终要落到同一条完成条件）
@@ -101,11 +101,11 @@ Remove-Item Env:\PERSONAL_AGENT_SCRIPT     # 真模型优先，但别留剧本�
 自动化那半在 `pnpm package:py && pnpm test:ts`（`runtime/packaged-runtime.test.ts`：
 握手、剧本五步经反向 RPC、退出无孤儿、live SDK 随包可用）。手工这半验的是「整壳子」：
 
-- [ ] 双击 `apps/desktop/dist/win-unpacked/PersonalAgent.exe`（不设任何环境变量）能启动
+- [ ] 双击 `apps/desktop/dist/win-unpacked/saki-bot.exe`（不设任何环境变量）能启动
 - [ ] 不配模型时发任务：状态栏/Runtime 提示正常，任务以 `RUNTIME_MODEL_NOT_CONFIGURED` 失败——
       这是预期的「没配模型」提示，不是崩溃
 - [ ] 按第 1 节配好环境变量后能跑完整条链路
-- [ ] 期间任务管理器里能看到 `PersonalAgent.exe` 与它拉起的 `personal_agent.exe`
+- [ ] 期间任务管理器里能看到 `saki-bot.exe` 与它拉起的 `personal_agent.exe`
 - [ ] 关闭窗口后确认没有孤儿进程：
 
 ```powershell

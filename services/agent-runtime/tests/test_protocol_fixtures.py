@@ -83,6 +83,8 @@ from personal_agent.protocol.models import (
     VikingReadL2Result,
     VikingWriteL2Params,
     VikingWriteL2Result,
+    WebFetchParams,
+    WebFetchResult,
     WebSearchParams,
     WebSearchResult,
 )
@@ -421,6 +423,25 @@ def _pick(raw: dict, path: str):
             "host-web-search.response.json",
             HostExecuteToolResponse,
             WebSearchResult,
+            "result",
+        ),
+        # web_fetch
+        (
+            "host-web-fetch.request.json",
+            HostExecuteToolRequest,
+            HostExecuteToolParams,
+            "params",
+        ),
+        (
+            "host-web-fetch.request.json",
+            HostExecuteToolRequest,
+            WebFetchParams,
+            "params.arguments",
+        ),
+        (
+            "host-web-fetch.response.json",
+            HostExecuteToolResponse,
+            WebFetchResult,
             "result",
         ),
         # knowledge_search (Phase 3)

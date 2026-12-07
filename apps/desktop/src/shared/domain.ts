@@ -3,6 +3,8 @@
  * 领域模型定义
  */
 
+import type { ExternalAgentId } from './agent-engines'
+
 export const TASK_STATUSES = [
   'pending',
   'running',
@@ -177,6 +179,7 @@ export type MessageRole = (typeof MESSAGE_ROLES)[number]
 export interface ConversationRecord {
   id: string
   botId?: string
+  engineId?: ExternalAgentId
   title: string
   createdAt: string
   updatedAt: string

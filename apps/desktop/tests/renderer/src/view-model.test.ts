@@ -15,7 +15,9 @@ import {
   PERMISSION_STATE_LABELS,
   STATUS_LABELS,
   applyStreamNotice,
+  applyThinkingTraceNotice,
   createInitialStreamState,
+  type TaskThinkingTrace,
   describeEvent,
   describePlanSteps,
   describeReminderPreview,
@@ -613,11 +615,7 @@ describe('describePlanSteps', () => {
     )
 
     expect(steps.map((s) => s.index)).toEqual([1, 2, 3])
-    expect(steps.map((s) => s.capability)).toEqual([
-      'filesystem_list',
-      'read_document',
-      null
-    ])
+    expect(steps.map((s) => s.capability)).toEqual(['filesystem_list', 'read_document', null])
     expect(steps[0]?.capabilityLabel).toBe('filesystem_list')
     expect(steps[2]?.capabilityLabel).toBe('模型产出，不经工具')
   })
@@ -1138,5 +1136,63 @@ describe('applyStreamNotice', () => {
 
     const next = applyStreamNotice(current, unknownNotice)
     expect(next).toBe(current)
+  })
+})
+
+describe('applyThinkingTraceNotice', () => {
+  it('按工具调用边界切分首次思考与工具后思考段', () => {
+    let map: Record<string, TaskThinkingTrace> = {}
+
+    map = applyThinkingTraceNotice(map, { kind: 'thinking', taskId: 't-1', delta: '先看' })
+    map = applyThinkingTraceNotice(map, { kind: 'thinking', taskId: 't-1', delta: '目录。' })
+    map = applyThinkingTraceNotice(map, {
+      kind: 'event',
+      taskId: 't-1',
+      event: {
+        type: 'tool_called',
+        payload: { callId: 'c1', capability: 'terminal_execute' },
+        occurredAt: '2026-11-23T10:00:00.000Z'
+      }
+    })
+    map = applyThinkingTraceNotice(map, {
+      kind: 'thinking',
+      taskId: 't-1',
+      delta: '跑完继续分析。'
+    })
+    map = applyThinkingTraceNotice(map, {
+      kind: 'event',
+      taskId: 't-1',
+      event: {
+        type: 'tool_called',
+        payload: { callId: 'c2', capability: 'a2ui_render' },
+        occurredAt: '2026-11-23T10:00:01.000Z'
+      }
+    })
+    map = applyThinkingTraceNotice(map, {
+      kind: 'event',
+      taskId: 't-1',
+      event: {
+        type: 'tool_called',
+        payload: { callId: 'c3', capability: 'a2ui_render' },
+        occurredAt: '2026-11-23T10:00:02.000Z'
+      }
+    })
+    map = applyThinkingTraceNotice(map, { kind: 'thinking', taskId: 't-1', delta: '汇总结果。' })
+
+    expect(map['t-1']).toEqual({
+      toolCount: 3,
+      segments: [
+        { afterToolCount: 0, text: '先看目录。' },
+        { afterToolCount: 1, text: '跑完继续分析。' },
+        { afterToolCount: 3, text: '汇总结果。' }
+      ]
+    })
+
+    const unchanged = applyThinkingTraceNotice(map, {
+      kind: 'reply',
+      taskId: 't-1',
+      delta: '已完成'
+    })
+    expect(unchanged).toBe(map)
   })
 })

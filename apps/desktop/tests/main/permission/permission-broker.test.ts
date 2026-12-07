@@ -133,6 +133,57 @@ function moveInput(): PermissionRequestInput {
   }
 }
 
+describe('批准窗口的任务生命周期', () => {
+  it('任务结束结算同一窗口的全部等待者，并拒绝迟到响应', async () => {
+    const instance = openBroker({ ttlMs: null })
+    const controller = new AbortController()
+    const input = { ...moveInput(), signal: controller.signal }
+    const first = instance.request(input)
+    const second = instance.request(input)
+    const permissionId = stored()[0].id
+    expect(instance.listForTask(TASK_ID)[0].state).toBe('pending')
+
+    controller.abort()
+
+    for (const outcome of await Promise.all([first, second])) {
+      expect(outcome).toMatchObject({ approved: false, code: ERROR_CODE.PERMISSION_EXPIRED })
+    }
+    expect(eventsOfType(PERMISSION_EVENT.EXPIRED)).toHaveLength(1)
+    expect(notices.at(-1)).toEqual({ kind: 'resolved', permissionId, state: 'expired' })
+    expect(instance.listForTask(TASK_ID)[0].state).toBe('expired')
+    expect(instance.respond(permissionId, 'approved')).toMatchObject({
+      ok: false,
+      code: ERROR_CODE.PERMISSION_EXPIRED
+    })
+    expect(await instance.request(input)).toMatchObject({
+      approved: false,
+      code: ERROR_CODE.PERMISSION_EXPIRED
+    })
+    expect(eventsOfType(PERMISSION_EVENT.REQUESTED)).toHaveLength(1)
+  })
+
+  it('没有存活窗口的历史待批记录显示为已关闭', async () => {
+    const instance = openBroker({ ttlMs: null })
+    const waiting = instance.request(moveInput())
+    const permission = stored()[0]
+    expect(permission.expiresAt).toBe(PERMISSION_NEVER_EXPIRES_AT)
+    if (db === null) throw new Error('数据库没开')
+    const restarted = createPermissionBroker({
+      permissions: new SqlitePermissionRepository(db),
+      events: new SqliteEventRepository(db),
+      now: () => clock
+    })
+
+    expect(restarted.listForTask(TASK_ID)).toEqual([{ permission, state: 'expired' }])
+    expect(restarted.respond(permission.id, 'approved')).toMatchObject({
+      ok: false,
+      code: ERROR_CODE.PERMISSION_EXPIRED
+    })
+    instance.dispose()
+    expect(await waiting).toMatchObject({ approved: false, code: ERROR_CODE.PERMISSION_EXPIRED })
+  })
+})
+
 describe('request：建记录、写事件、推送', () => {
   beforeEach(() => {
     openBroker()
@@ -449,20 +500,13 @@ describe('过期定时器', () => {
     expect(stored()[0].status).toBe('approved')
   })
 
-  it('dispose 之后推进时间不写事件，挂起也不结算', async () => {
-    let settled = false
+  it('dispose 立即撤销批准窗口，定时器不会再次结算', async () => {
     const waiting = broker!.request(moveInput())
-    void waiting.then(() => {
-      settled = true
-    })
-    await Promise.resolve()
-
     broker!.dispose()
-    vi.advanceTimersByTime(60_000)
-    await Promise.resolve()
+    expect(await waiting).toMatchObject({ approved: false, code: ERROR_CODE.PERMISSION_EXPIRED })
 
-    expect(settled).toBe(false)
-    expect(eventsOfType(PERMISSION_EVENT.EXPIRED)).toHaveLength(0)
+    vi.advanceTimersByTime(60_000)
+    expect(eventsOfType(PERMISSION_EVENT.EXPIRED)).toHaveLength(1)
   })
 
   it('过期之后的迟到批准：回 PERMISSION_EXPIRED，不写库也不写事件', async () => {

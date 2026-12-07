@@ -111,6 +111,7 @@ CapabilityId = Literal[
     "skill_search",
     "skill_read",
     "web_search",
+    "web_fetch",
     "file_read",
     "file_write",
     "file_edit",
@@ -462,6 +463,41 @@ class WebSearchResult(ProtocolModel):
 
 WebSearchOutcome = Annotated[
     WebSearchResult | CapabilityFailure, Field(discriminator="ok")
+]
+
+
+# ---- web_fetch ----
+class WebFetchParams(ProtocolModel):
+    model_config = ConfigDict(extra="allow")
+
+    url: str = Field(min_length=1, description="要抓取的公开网页 URL（仅 http/https）")
+    maxChars: int = Field(
+        default=32_000, ge=500, le=200_000, description="返回正文最大字符数"
+    )
+    extract: Literal["readable", "raw"] = Field(
+        default="readable", description="readable：提取 HTML 正文；raw：原样返回"
+    )
+    timeoutMs: int = Field(
+        default=30_000, ge=1_000, le=120_000, description="请求超时（毫秒）"
+    )
+
+
+class WebFetchResult(ProtocolModel):
+    model_config = ConfigDict(extra="allow")
+
+    ok: Literal[True] = True
+    url: str
+    finalUrl: str
+    title: str
+    content: str
+    contentType: str | None = None
+    statusCode: int | None = None
+    truncated: bool | None = None
+    extract: Literal["readable", "raw"]
+
+
+WebFetchOutcome = Annotated[
+    WebFetchResult | CapabilityFailure, Field(discriminator="ok")
 ]
 
 

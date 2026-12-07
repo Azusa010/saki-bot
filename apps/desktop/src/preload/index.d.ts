@@ -21,8 +21,11 @@ import type {
   ListConversationsResult,
   GetConversationResult,
   SendMessageIpcResult,
+  ConversationSendInput,
   AgentStreamNotice,
   GetAgentProfileResult,
+  ExternalAgentSettingsResult,
+  CustomExternalAgentInput,
   SetAgentProfileInput,
   RunWorkflowIpcResult,
   ResetCircuitBreakerResult,
@@ -44,6 +47,7 @@ import type {
   WorkspaceView
 } from '../shared/ipc-contract'
 import type { AppearanceView, EffectiveTheme } from '../shared/theme'
+import type { ExternalAgentId } from '../shared/agent-engines'
 
 export type {
   RuntimeStatus,
@@ -90,11 +94,8 @@ export type PersonalAgentApi = {
   /** 读一段会话的全部消息；assistant 消息内嵌任务 timeline */
   getConversation(conversationId: string): Promise<GetConversationResult>
   /** 发一条消息。conversationId 传 null = 开新会话；回包带会话 id；可指定 botId */
-  sendMessage(input: {
-    conversationId: string | null
-    text: string
-    botId?: string | null
-  }): Promise<SendMessageIpcResult>
+  sendMessage(input: ConversationSendInput): Promise<SendMessageIpcResult>
+  cancelExternalTurn(taskId: string): Promise<boolean>
   /** 获取全部已注册的伴侣 Bot（携带各自唯一 conversationId） */
   listBots(): Promise<ListBotsResult>
   /** 根据 ID 查询 Bot 详情 */
@@ -129,6 +130,10 @@ export type PersonalAgentApi = {
   onAgentStream(listener: (notice: AgentStreamNotice) => void): () => void
   getAgentProfile(): Promise<GetAgentProfileResult>
   setAgentProfile(input: SetAgentProfileInput): Promise<SetModelSettingsResult>
+  getExternalAgentSettings(): Promise<ExternalAgentSettingsResult>
+  chooseExternalAgent(id: ExternalAgentId): Promise<ExternalAgentSettingsResult>
+  addExternalAgent(input: CustomExternalAgentInput): Promise<ExternalAgentSettingsResult>
+  clearExternalAgent(id: ExternalAgentId): Promise<ExternalAgentSettingsResult>
   /** 执行确定性业务工作流 */
   runWorkflow(workflowId: string, inputs?: Record<string, unknown>): Promise<RunWorkflowIpcResult>
   /** 拒绝熔断器恢复为半开试探状态 (Human-in-the-loop) */

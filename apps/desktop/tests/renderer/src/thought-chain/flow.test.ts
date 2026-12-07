@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { stepsToFlowLines } from '../../../../src/renderer/src/thought-chain/flow'
+import {
+  stepsToFlowLines,
+  summarizeFlowLines
+} from '../../../../src/renderer/src/thought-chain/flow'
 import type {
   NoticeStepView,
   ThoughtStepView,
@@ -69,13 +72,27 @@ describe('stepsToFlowLines', () => {
     expect(lines[0]?.status).toBe('running')
   })
 
-  it('工具跑过之后已落定的开场思考行吞掉（历史态不被独白拖长）', () => {
+  it('工具跑过之后已落定的首次思考与工具后思考均保留为独立叙述行', () => {
     const lines = stepsToFlowLines([
-      thoughtStep('plan-1', { status: 'success', thinkingText: '先列目录再提取。' }),
-      toolStep('t-1')
+      thoughtStep('think-0', { status: 'success', thinkingText: '先列目录再提取。' }),
+      toolStep('t-1'),
+      thoughtStep('think-1', { status: 'success', thinkingText: '再核对结果。' })
     ])
 
-    expect(lines.map((line) => line.id)).toEqual(['t-1'])
+    expect(lines.map((line) => line.id)).toEqual(['think-0', 't-1', 'think-1'])
+    expect(lines[0]?.cap).toBe('thinking')
+    expect(lines[2]?.cap).toBe('thinking')
+  })
+
+  it('summarizeFlowLines 正确生成折叠态与执行中摘要', () => {
+    const lines = stepsToFlowLines([
+      thoughtStep('think-0', { status: 'success', thinkingText: '首次思考。' }),
+      toolStep('t-1'),
+      thoughtStep('think-1', { status: 'running', thinkingText: '工具后思考。' })
+    ])
+
+    expect(summarizeFlowLines(lines, false)).toBe('执行过程 · 2 段思考 · 1 次工具')
+    expect(summarizeFlowLines(lines, true)).toBe('工具后思考。 · 3 步')
   })
 
   it('没有工具时思考行照常保留（原语义）', () => {

@@ -46,7 +46,7 @@ describe('SqliteBotRepository', () => {
 
     expect(def).not.toBeNull()
     expect(def?.id).toBe('bot-default')
-    expect(def?.name).toBe('PersonalAgent')
+    expect(def?.name).toBe('saki-bot')
     expect(def?.isDefault).toBe(true)
   })
 

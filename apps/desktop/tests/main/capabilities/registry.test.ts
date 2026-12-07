@@ -36,13 +36,14 @@ const ALL_CAPABILITY_NAMES = [
   'skill_search',
   'skill_read',
   'web_search',
+  'web_fetch'
 ]
 
 describe('CapabilityRegistry', () => {
-  it('恰好注册 21 个能力，不多不少', () => {
+  it('恰好注册 22 个能力，不多不少', () => {
     const names = listCapabilities().map((c) => c.name)
     expect([...names].sort()).toEqual([...ALL_CAPABILITY_NAMES].sort())
-    expect(CAPABILITIES).toHaveLength(21)
+    expect(CAPABILITIES).toHaveLength(22)
 
     // SEC-007 的禁止类名字必须查不到
     for (const forbidden of ['shell.exec', 'process.spawn', 'filesystem.delete', 'http.fetch']) {
@@ -50,7 +51,7 @@ describe('CapabilityRegistry', () => {
     }
   })
 
-  it('分类为 12 READ + 9 WRITE', () => {
+  it('分类为 13 READ + 9 WRITE', () => {
     expect(listByKind('READ').map((c) => c.name)).toEqual([
       'filesystem_list',
       'read_document',
@@ -63,7 +64,8 @@ describe('CapabilityRegistry', () => {
       'viking_read_l2',
       'skill_search',
       'skill_read',
-      'web_search'
+      'web_search',
+      'web_fetch'
     ])
     expect(listByKind('WRITE').map((c) => c.name)).toEqual([
       'filesystem_create_dir',
@@ -74,13 +76,13 @@ describe('CapabilityRegistry', () => {
       'notification_send',
       'terminal_execute',
       'code_interpreter',
-      'viking_write_l2',
+      'viking_write_l2'
     ])
     // 两类不重不漏
     expect(listByKind('READ').length + listByKind('WRITE').length).toBe(CAPABILITIES.length)
   })
 
-  it('readOnlyScope 恰好含 12 个 READ，不含任何 WRITE', () => {
+  it('readOnlyScope 恰好含 13 个 READ，不含任何 WRITE', () => {
     const scope = readOnlyScope('t-1')
     expect(scope.taskId).toBe('t-1')
     expect([...scope.capabilities].sort()).toEqual([
@@ -95,6 +97,7 @@ describe('CapabilityRegistry', () => {
       'viking_read_l0',
       'viking_read_l1',
       'viking_read_l2',
+      'web_fetch',
       'web_search'
     ])
 

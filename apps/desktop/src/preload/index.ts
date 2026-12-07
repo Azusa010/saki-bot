@@ -3,6 +3,8 @@ import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
 import type {
   AgentStreamNotice,
   AppearanceView,
+  ConversationSendInput,
+  CustomExternalAgentInput,
   PermissionDecision,
   PermissionNotice,
   SetAgentProfileInput,
@@ -15,6 +17,7 @@ import type {
   LogsReportInput
 } from '../shared/ipc-contract'
 import { parseThemeArgv } from '../shared/theme'
+import type { ExternalAgentId } from '../shared/agent-engines'
 
 // Use `contextBridge` APIs to expose Electron APIs to
 // renderer only if context isolation is enabled, otherwise
@@ -45,13 +48,11 @@ if (process.contextIsolated) {
       getConversation: (conversationId: string) => {
         return ipcRenderer.invoke('personal-agent:get-conversation', conversationId)
       },
-      sendMessage: (input: {
-        conversationId: string | null
-        text: string
-        botId?: string | null
-      }) => {
+      sendMessage: (input: ConversationSendInput) => {
         return ipcRenderer.invoke('personal-agent:send-message', input)
       },
+      cancelExternalTurn: (taskId: string) =>
+        ipcRenderer.invoke('personal-agent:cancel-external-turn', taskId),
       listBots: () => {
         return ipcRenderer.invoke('personal-agent:list-bots')
       },
@@ -117,6 +118,13 @@ if (process.contextIsolated) {
       setAgentProfile: (input: SetAgentProfileInput) => {
         return ipcRenderer.invoke('personal-agent:set-agent-profile', input)
       },
+      getExternalAgentSettings: () => ipcRenderer.invoke('personal-agent:external-agents-get'),
+      chooseExternalAgent: (id: ExternalAgentId) =>
+        ipcRenderer.invoke('personal-agent:external-agent-choose', id),
+      addExternalAgent: (input: CustomExternalAgentInput) =>
+        ipcRenderer.invoke('personal-agent:external-agent-add', input),
+      clearExternalAgent: (id: ExternalAgentId) =>
+        ipcRenderer.invoke('personal-agent:external-agent-clear', id),
       runWorkflow: (workflowId: string, inputs?: Record<string, unknown>) => {
         return ipcRenderer.invoke('personal-agent:run-workflow', { workflowId, inputs })
       },

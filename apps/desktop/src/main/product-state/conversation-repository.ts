@@ -1,5 +1,6 @@
 import type { ConversationRecord } from 'src/shared/domain'
 import type { SqliteDatabase } from './database'
+import { isExternalAgentId } from '../../shared/agent-engines'
 
 export type { ConversationRecord }
 
@@ -9,6 +10,7 @@ interface ConversationRow {
   title: string
   created_at: string
   updated_at: string
+  engine_id: string | null
 }
 
 function toRecord(row: ConversationRow): ConversationRecord {
@@ -20,6 +22,11 @@ function toRecord(row: ConversationRow): ConversationRecord {
   }
   if (row.bot_id !== null && row.bot_id !== undefined) {
     record.botId = row.bot_id
+  }
+  if (row.engine_id !== null) {
+    if (!isExternalAgentId(row.engine_id))
+      throw new Error(`无法识别会话的执行引擎：${row.engine_id}`)
+    record.engineId = row.engine_id
   }
   return record
 }
@@ -39,21 +46,32 @@ export class SqliteConversationRepository implements ConversationRepository {
   insert(record: ConversationRecord): void {
     this.db
       .prepare(
-        `INSERT INTO conversations (id, bot_id, title, created_at, updated_at) VALUES (?, ?, ?, ?, ?)`
+        `INSERT INTO conversations (id, bot_id, title, created_at, updated_at, engine_id)
+         VALUES (?, ?, ?, ?, ?, ?)`
       )
-      .run(record.id, record.botId, record.title, record.createdAt, record.updatedAt)
+      .run(
+        record.id,
+        record.botId,
+        record.title,
+        record.createdAt,
+        record.updatedAt,
+        record.engineId ?? null
+      )
   }
 
   findById(id: string): ConversationRecord | null {
     const row = this.db
-      .prepare(`SELECT id, bot_id, title, created_at, updated_at FROM conversations WHERE id = ?`)
+      .prepare(
+        `SELECT id, bot_id, title, created_at, updated_at, engine_id FROM conversations WHERE id = ?`
+      )
       .get(id) as ConversationRow | undefined
     return row === undefined ? null : toRecord(row)
   }
   findByBotId(botId: string): ConversationRecord | null {
     const row = this.db
       .prepare(
-        `SELECT id, bot_id, title, created_at, updated_at FROM conversations WHERE bot_id = ?`
+        `SELECT id, bot_id, title, created_at, updated_at, engine_id FROM conversations
+         WHERE bot_id = ? AND engine_id IS NULL ORDER BY created_at, id LIMIT 1`
       )
       .get(botId) as ConversationRow | undefined
     return row === undefined ? null : toRecord(row)
@@ -62,7 +80,8 @@ export class SqliteConversationRepository implements ConversationRepository {
   list(): ConversationRecord[] {
     const rows = this.db
       .prepare(
-        `SELECT id, bot_id, title, created_at, updated_at FROM conversations ORDER BY updated_at DESC`
+        `SELECT id, bot_id, title, created_at, updated_at, engine_id
+         FROM conversations ORDER BY updated_at DESC`
       )
       .all() as ConversationRow[]
     return rows.map(toRecord)

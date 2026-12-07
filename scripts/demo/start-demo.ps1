@@ -9,7 +9,7 @@
        {{DOWNLOADS_ROOT}} 与 {{REMIND_AT}}（默认 ⇒ 现在 + 2 分钟，演示里能等到提醒弹出）；
     3. 设好 PERSONAL_AGENT_WORKSPACE_DIR / PERSONAL_AGENT_SCRIPT 后启动 app。
 
-  默认启动打包版（apps/desktop/dist/win-unpacked/PersonalAgent.exe，先跑 pnpm package:dir）；
+  默认启动打包版（apps/desktop/dist/win-unpacked/saki-bot.exe，先跑 pnpm package:dir）；
   加 -Dev 改为启动开发版（electron-vite dev，走 venv）。
 
   演示步骤与观察点见 docs/DEMO.md——脚本最后会把同一份清单打在屏幕上。
@@ -103,7 +103,7 @@ if ($Dev) {
   & pnpm --dir (Join-Path $repo 'apps\desktop') dev
 }
 else {
-  $exe = Join-Path $repo 'apps\desktop\dist\win-unpacked\PersonalAgent.exe'
+  $exe = Join-Path $repo 'apps\desktop\dist\win-unpacked\saki-bot.exe'
   if (-not (Test-Path $exe)) {
     throw "找不到打包版：$exe`n先跑：pnpm package:dir（免安装目录）或 pnpm package:win（NSIS 安装包）"
   }

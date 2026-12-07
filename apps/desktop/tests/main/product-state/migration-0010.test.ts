@@ -6,6 +6,7 @@ import {
   type SqliteDatabase
 } from '../../../src/main/product-state/database'
 import { M0010_CREATE_BOTS } from '../../../src/main/product-state/migrations/0010-create-bots'
+import { MIGRATIONS } from '../../../src/main/product-state/migrations'
 
 let db: SqliteDatabase | null = null
 
@@ -15,7 +16,7 @@ afterEach(() => {
 })
 
 describe('Migration 0010: create-bots', () => {
-  it('执行迁移后 user_version 推进到 10，创建 bots 表与内置种子 Bot', () => {
+  it('新数据库创建 bots 表并使用当前默认 Bot 名称', () => {
     db = openProductState(MEMORY_DB)
     migrate(db)
 
@@ -36,7 +37,7 @@ describe('Migration 0010: create-bots', () => {
 
     const defaultBot = rows.find((r) => r.id === 'bot-default')
     expect(defaultBot).toBeDefined()
-    expect(defaultBot?.name).toBe('PersonalAgent')
+    expect(defaultBot?.name).toBe('saki-bot')
     expect(defaultBot?.avatar).toBe('🤖')
     expect(defaultBot?.is_default).toBe(1)
 
@@ -111,5 +112,43 @@ describe('Migration 0010: create-bots', () => {
       bot_id: string
     }
     expect(row.bot_id).toBe('bot-default')
+  })
+})
+
+describe('默认 Bot 品牌升级', () => {
+  const migrationsThroughV10 = MIGRATIONS.filter((migration) => migration.version <= 10)
+
+  it('升级旧默认名称，保留用户的人设、自定义 Bot 和默认会话', () => {
+    db = openProductState(MEMORY_DB)
+    migrate(db, migrationsThroughV10)
+    db.exec(`
+      UPDATE bots SET persona = '我的自定义人设' WHERE id = 'bot-default';
+      UPDATE bots SET name = 'PersonalAgent' WHERE id = 'bot-coder';
+      UPDATE conversations SET title = '已有会话' WHERE id = 'c-bot-default';
+    `)
+
+    expect(migrate(db)).toEqual([11, 12, 13])
+    expect(db.prepare("SELECT name, persona FROM bots WHERE id = 'bot-default'").get()).toEqual({
+      name: 'saki-bot',
+      persona: '我的自定义人设'
+    })
+    expect(db.prepare("SELECT name FROM bots WHERE id = 'bot-coder'").get()).toEqual({
+      name: 'PersonalAgent'
+    })
+    expect(
+      db.prepare("SELECT bot_id, title FROM conversations WHERE id = 'c-bot-default'").get()
+    ).toEqual({ bot_id: 'bot-default', title: '已有会话' })
+    expect(migrate(db)).toEqual([])
+  })
+
+  it('保留已经自定义的默认 Bot 名称', () => {
+    db = openProductState(MEMORY_DB)
+    migrate(db, migrationsThroughV10)
+    db.exec("UPDATE bots SET name = '我的助手' WHERE id = 'bot-default'")
+
+    expect(migrate(db)).toEqual([11, 12, 13])
+    expect(db.prepare("SELECT name FROM bots WHERE id = 'bot-default'").get()).toEqual({
+      name: '我的助手'
+    })
   })
 })

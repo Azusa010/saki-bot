@@ -14,6 +14,7 @@ from pydantic import ValidationError
 
 from personal_agent.conversation.context import ContextManager
 from personal_agent.conversation.model.gateway import (
+    BatchToolCallDecision,
     ModelCallFailed,
     ModelDecision,
     ModelGateway,
@@ -21,6 +22,7 @@ from personal_agent.conversation.model.gateway import (
     ScriptExhausted,
     SummaryDecision,
     ToolCallDecision,
+    ToolCallItem,
     UsageReporting,
 )
 from personal_agent.conversation.verification.summary import (
@@ -135,32 +137,32 @@ class AgentEngine:
                 return RunTaskCompleted(
                     status="completed", reply=decision.reply, facts=facts, events=events
                 )
-            self._emit(
-                events,
-                EVENT_TOOL_CALLED,
-                {
-                    "callId": decision.callId,
-                    "capability": decision.capability,
-                    "arguments": decision.arguments,
-                },
-            )
-            try:
-                observation = self._execute(decision)
-            except HostRequestFailed as e:
-                return self._fail(events, str(e))
-            except HostChannelClosed as e:
-                return self._fail(events, f"RUNTIME_CHANNEL_CLOSED: {e}")
-            self._emit(
-                events,
-                EVENT_TOOL_RESULT,
-                {
-                    "callId": observation.callId,
-                    "capability": observation.capability,
-                    "ok": observation.ok,
-                },
-            )
-            self._context.record(observation)
-            toolCalls += 1
+            if isinstance(decision, BatchToolCallDecision):
+                calls = decision.calls
+            elif isinstance(decision, ToolCallDecision):
+                calls = [decision]
+            else:
+                return self._fail(events, f"{MODEL_CALL_FAILED}: 当前执行模式不支持 {decision.kind}")
+            for proposed_call in calls[: self._budget.maxToolCalls - toolCalls]:
+                call = self._context.record_tool_call(proposed_call)
+                self._emit(
+                    events,
+                    EVENT_TOOL_CALLED,
+                    {"callId": call.callId, "capability": call.capability, "arguments": call.arguments},
+                )
+                try:
+                    observation = call.invalid_arguments_observation() or self._execute(call)
+                except HostRequestFailed as e:
+                    return self._fail(events, str(e))
+                except HostChannelClosed as e:
+                    return self._fail(events, f"RUNTIME_CHANNEL_CLOSED: {e}")
+                self._emit(
+                    events,
+                    EVENT_TOOL_RESULT,
+                    {"callId": observation.callId, "capability": observation.capability, "ok": observation.ok},
+                )
+                self._context.record(observation)
+                toolCalls += 1
 
     def _fail(self, events: list[RunTaskEvent], reason: str) -> RunTaskFailed:
         """失败路径统一走这里，保证 events 一定跟着回传。"""
@@ -220,7 +222,7 @@ class AgentEngine:
             step.capability == READ_DOCUMENT_CAPABILITY for step in self._context.plan
         )
 
-    def _execute(self, decision: ToolCallDecision) -> Observation:
+    def _execute(self, decision: ToolCallItem) -> Observation:
         """执行一次工具调用。capability 不在协议枚举内时就地造 Observation，
         其余情况一律透传 host 的 ok 与 model_extra。"""
         try:

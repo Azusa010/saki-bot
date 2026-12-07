@@ -1,9 +1,16 @@
 from collections.abc import Callable
+from dataclasses import dataclass
 from typing import Annotated, Any, Literal, Protocol, runtime_checkable
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, PrivateAttr
 
 from personal_agent.protocol.models import PlanStepDto, ProfileDto, Turn
+
+
+@dataclass(frozen=True)
+class NativeToolTurn:
+    assistant: dict[str, Any] | list[dict[str, Any]]
+    call_ids: tuple[str, ...]
 
 
 class Observation(BaseModel):
@@ -17,6 +24,8 @@ class Observation(BaseModel):
     ok: bool
     payload: dict[str, Any] = Field(default_factory=dict)
     arguments: dict[str, Any] = Field(default_factory=dict)
+    _native_turn: NativeToolTurn | None = PrivateAttr(default=None)
+    _native_call_id: str | None = PrivateAttr(default=None)
 
 
 ThinkingSink = Callable[[str], None]
@@ -49,15 +58,26 @@ class ToolCallItem(BaseModel):
     callId: str = Field(min_length=1)
     capability: str = Field(min_length=1)
     arguments: dict[str, Any] = Field(default_factory=dict)
+    _native_turn: NativeToolTurn | None = PrivateAttr(default=None)
+    _native_call_id: str | None = PrivateAttr(default=None)
+    _argument_error: str | None = PrivateAttr(default=None)
+
+    def invalid_arguments_observation(self) -> Observation | None:
+        if self._argument_error is None:
+            return None
+        return Observation(
+            callId=self.callId,
+            capability=self.capability,
+            ok=False,
+            payload={"code": "INVALID_ARGUMENT", "reason": self._argument_error},
+            arguments=self.arguments,
+        )
 
 
-class ToolCallDecision(BaseModel):
+class ToolCallDecision(ToolCallItem):
     """模型要求调用工具"""
 
     kind: Literal["tool_call"]
-    callId: str = Field(min_length=1)
-    capability: str = Field(min_length=1)
-    arguments: dict[str, Any] = Field(default_factory=dict)
     thinking: str | None = None
 
 

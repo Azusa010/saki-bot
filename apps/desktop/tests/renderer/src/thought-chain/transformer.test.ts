@@ -228,6 +228,53 @@ describe('transformer', () => {
     expect((steps[0] as ThoughtStepView).recent).toBeUndefined()
   })
 
+  it('交错 thinkingSegments：首次思考与工具后思考各自独立成步并保持时序', () => {
+    const segments = [
+      { afterToolCount: 0, text: '先跑一条命令看看环境。' },
+      { afterToolCount: 1, text: '命令成功了，再渲染卡片。' },
+      { afterToolCount: 2, text: '卡片渲染完成，准备作答。' }
+    ]
+    const live: LiveStreamState = {
+      taskId: 'task-interleaved',
+      thinking: segments.map((s) => s.text).join(''),
+      reply: '',
+      events: [
+        {
+          type: 'tool_called',
+          payload: { callId: 'c1', capability: 'terminal_execute', arguments: {} },
+          occurredAt: '2026-11-23T10:00:00.000Z'
+        },
+        {
+          type: 'tool_result',
+          payload: { callId: 'c1', capability: 'terminal_execute', ok: true },
+          occurredAt: '2026-11-23T10:00:00.500Z'
+        },
+        {
+          type: 'tool_called',
+          payload: { callId: 'c2', capability: 'a2ui_render', arguments: {} },
+          occurredAt: '2026-11-23T10:00:01.000Z'
+        },
+        {
+          type: 'tool_result',
+          payload: { callId: 'c2', capability: 'a2ui_render', ok: true },
+          occurredAt: '2026-11-23T10:00:01.200Z'
+        }
+      ]
+    }
+
+    const liveSteps = streamStateToSteps(live, segments)
+    expect(liveSteps.map((s) => `${s.type}:${s.status}`)).toEqual([
+      'thought:success',
+      'tool:success',
+      'thought:success',
+      'tool:success',
+      'thought:running'
+    ])
+    expect((liveSteps[0] as ThoughtStepView).title).toBe('首次思考')
+    expect((liveSteps[2] as ThoughtStepView).title).toBe('工具后思考')
+    expect((liveSteps[4] as ThoughtStepView).thinkingText).toBe('卡片渲染完成，准备作答。')
+  })
+
   it('计算轨迹摘要指标', () => {
     const steps = [
       {

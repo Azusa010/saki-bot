@@ -37,6 +37,7 @@ from personal_agent.protocol.models import (
     VikingReadL1Params,
     VikingReadL2Params,
     VikingWriteL2Params,
+    WebFetchParams,
     WebSearchParams,
 )
 
@@ -60,6 +61,7 @@ TOOL_PARAM_MODELS: dict[str, type[BaseModel]] = {
     "skill_search": SkillSearchParams,
     "skill_read": SkillReadParams,
     "web_search": WebSearchParams,
+    "web_fetch": WebFetchParams,
     "file_read": FileReadParams,
     "file_write": FileWriteParams,
     "file_edit": FileEditParams,
@@ -84,6 +86,7 @@ LOCAL_TOOL_DESCRIPTIONS: dict[str, str] = {
 # 工具层级高阶描述说明（对齐 ACI 目标导向）
 TOOL_DESCRIPTIONS: dict[str, str] = {
     "web_search": "使用 Tavily 搜索引擎在互联网上实时检索最新网页资讯与事实答案",
+    "web_fetch": "按 URL 抓取公开网页正文，支持 HTML 可读性提取或原始文本模式，用于阅读已知链接",
     "filesystem_list": "列出指定授权根目录下的文件与子目录条目",
     "read_document": "多格式统一文档读取器，支持分页、文本截断控制与结构化提取 (PDF/Word/Markdown/Text)",
     "filesystem_create_dir": "在授权根目录下创建新目录",
@@ -196,6 +199,12 @@ PROPERTY_DESCRIPTIONS: dict[str, dict[str, str]] = {
         "maxResults": "可选返回网页条数，默认5，最大20",
         "searchDepth": "可选检索深度：'basic' (快速) 或 'advanced' (高精度深入)",
         "includeAnswer": "可选是否包含 Tavily AI 提取的直接答案",
+    },
+    "web_fetch": {
+        "url": "要抓取的公开网页 URL，仅支持 http/https",
+        "maxChars": "可选正文最大字符数，默认32000",
+        "extract": "可选提取模式：readable（HTML 正文）或 raw（原始文本）",
+        "timeoutMs": "可选请求超时毫秒数，默认30000",
     },
     "archive_current_topic_and_switch": {
         "old_topic_summary": "当前话题的总结内容",

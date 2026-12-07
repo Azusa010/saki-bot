@@ -160,4 +160,5 @@ def test_live_model_uses_context_system_prompt():
     decision = model.decide(context)
     assert decision.kind == "summary"
     call_kwargs = model._client_or_create().responses.create.call_args.kwargs
-    assert call_kwargs["instructions"] == custom_system_xml
+    assert call_kwargs["instructions"].startswith(custom_system_xml + "\n")
+    assert "原生工具" in call_kwargs["instructions"]

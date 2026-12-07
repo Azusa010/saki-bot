@@ -17,6 +17,7 @@ import {
 } from '../settings/model-settings'
 import { publishAgentStream } from './stream-fanout'
 import { createStderrParser, logEvent } from '../observability/app-logger'
+import { cancelActiveTask, currentTask } from '../policy/task-context'
 
 let supervisor: PythonSupervisor | null = null
 let state: RuntimeState = 'stopped'
@@ -168,6 +169,7 @@ export async function startRuntime(): Promise<void> {
     capabilities: listVisibleCapabilities()
   })
   supervisor.on('runtime.crashed', (info: { reason: string; detail: string }) => {
+    if (!currentTask()?.engineId) cancelActiveTask()
     state = 'crashed'
     detail = `runtime 崩溃 (${info.reason}: ${info.detail})`
     logEvent({
@@ -213,13 +215,19 @@ export async function startRuntime(): Promise<void> {
 /** 重启运行时让新设置生效。Python 启动时读一次 OPENAI_MODEL，改配置只能靠重启；
  *  有任务在跑就不动它（返回 restarted=false），调用方把生效推到下次启动。 */
 export async function restartRuntime(): Promise<{ restarted: boolean }> {
-  if (supervisor !== null && supervisor.busy) return { restarted: false }
-  await stopRuntime()
+  if (supervisor?.busy) return { restarted: false }
+  if (!currentTask()?.engineId) cancelActiveTask()
+  await stopPythonRuntime()
   await startRuntime()
   return { restarted: true }
 }
 
 export async function stopRuntime(): Promise<void> {
+  cancelActiveTask()
+  await stopPythonRuntime()
+}
+
+async function stopPythonRuntime(): Promise<void> {
   if (!supervisor) {
     state = 'stopped'
     detail = undefined

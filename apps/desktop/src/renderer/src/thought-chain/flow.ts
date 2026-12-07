@@ -123,22 +123,15 @@ function thoughtSentence(text: string, recent = false): string {
   // 工具后新一轮思考的 delta 累加在串尾，叙述要跟着新内容走，取最后一句；
   // 开场思考从头讲起。
   const sentence = (recent ? sentences.at(-1) : sentences[0]) ?? flat
-  return sentence === ''
-    ? '正在想…'
-    : sentence.length > 52
-      ? `${sentence.slice(0, 51)}…`
-      : sentence
+  return sentence === '' ? '正在想…' : sentence.length > 52 ? `${sentence.slice(0, 51)}…` : sentence
 }
 
 /**
  * steps → 执行叙述行。
- * 规则：工具与提醒各自成句；思考在「还没有任何动作」时保留一句；
- * 工具跑过之后，已落定的开场思考吞掉（历史态不被独白拖长），
- * 但正在进行的思考（直播新一轮）保留——那是当前唯一的活动状态。
+ * 规则：工具、提醒与每一段思考（开场思考与工具后思考）各自成句。
  */
 export function stepsToFlowLines(steps: ThoughtChainStep[]): FlowLine[] {
   const lines: FlowLine[] = []
-  const hasTool = steps.some((step) => step.type === 'tool')
 
   for (const step of steps) {
     if (step.type === 'tool') {
@@ -170,10 +163,11 @@ export function stepsToFlowLines(steps: ThoughtChainStep[]): FlowLine[] {
       continue
     }
     if (step.type === 'thought') {
-      if (hasTool && step.status !== 'running') continue
+      if (step.thinkingText.trim() === '' && step.status !== 'running') continue
       lines.push({
         id: step.id,
         text: thoughtSentence(step.thinkingText, step.recent === true),
+        cap: 'thinking',
         status: step.status,
         step
       })
@@ -181,4 +175,25 @@ export function stepsToFlowLines(steps: ThoughtChainStep[]): FlowLine[] {
   }
 
   return lines
+}
+
+/** 折叠摘要文案：活跃态显示当前进行步骤，收起态汇总思考段数、工具次数与异常数。 */
+export function summarizeFlowLines(lines: readonly FlowLine[], active = false): string {
+  if (active) {
+    const current =
+      [...lines].reverse().find((l) => l.status === 'running') ?? lines[lines.length - 1]
+    return current ? `${current.text} · ${lines.length} 步` : `执行中 · ${lines.length} 步`
+  }
+
+  const thoughts = lines.filter((l) => l.step.type === 'thought').length
+  const tools = lines.filter((l) => l.step.type === 'tool').length
+  const failed = lines.filter((l) => l.status === 'failed').length
+
+  const parts: string[] = []
+  if (thoughts > 0) parts.push(`${thoughts} 段思考`)
+  if (tools > 0) parts.push(`${tools} 次工具`)
+  if (thoughts === 0 && tools === 0) parts.push(`${lines.length} 步`)
+  if (failed > 0) parts.push(`${failed} 项异常`)
+
+  return `执行过程 · ${parts.join(' · ')}`
 }

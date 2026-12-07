@@ -1,5 +1,4 @@
 import React from 'react'
-import { ArrowDown } from 'lucide-react'
 
 export interface ScrollPinButtonProps {
   visible: boolean
@@ -14,9 +13,11 @@ export const ScrollPinButton: React.FC<ScrollPinButtonProps> = ({ visible, onCli
       type="button"
       onClick={onClick}
       aria-label="回到底部查看最新动态"
-      className="absolute bottom-4 right-8 z-30 flex items-center gap-1.5 rounded-full bg-primary px-3 py-1.5 text-[12px] font-medium text-primary-foreground shadow-md transition-all duration-150 hover:bg-primary/90 hover:scale-105 active:scale-95 animate-in fade-in slide-in-from-bottom-2"
+      className="absolute bottom-4 right-8 z-10 flex items-center gap-1.5 rounded-full m3-state border border-border/60 bg-surface-high/95 px-3.5 py-1.5 font-mono text-[11.5px] font-medium text-foreground shadow-[var(--elevation-2)] backdrop-blur-md hover:bg-tonal hover:text-tonal-foreground active:scale-95 animate-in fade-in slide-in-from-bottom-2"
     >
-      <ArrowDown size={14} className="animate-bounce" />
+      <span aria-hidden="true" className="text-gold">
+        ↓
+      </span>
       <span>有新动态</span>
     </button>
   )

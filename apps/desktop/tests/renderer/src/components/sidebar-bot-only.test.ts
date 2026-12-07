@@ -9,7 +9,6 @@ const APP_PATH = join(RENDERER_SRC, 'App.tsx')
 const sidebarSource = readFileSync(SIDEBAR_PATH, 'utf8')
 const appSource = readFileSync(APP_PATH, 'utf8')
 
-/** 取出 App.tsx 里 `<Sidebar ... />` 这段 props 文本，用于校验真实传参。 */
 function extractSidebarJsx(source: string): string {
   const start = source.indexOf('<Sidebar')
   expect(start).toBeGreaterThan(-1)
@@ -19,44 +18,36 @@ function extractSidebarJsx(source: string): string {
 }
 
 /**
- * 侧栏只保留角色伴侣入口：跨角色的「最近」历史会话分区已下线。
- * 这里用源结构断言锁死，防止后续会话列表又被悄悄挂回来。
+ * 侧栏已重构为 Antigravity 2.0 骨架：
+ * 顶部新对话 + 主导航 + PROJECTS 原生折叠对话树 + 底部运行状态与设置；
+ * 智能体伴侣切换已迁移至对话顶栏与欢迎页。
  */
-describe('侧栏会话入口只走智能体伴侣', () => {
+describe('侧栏 Antigravity 2.0 骨架与接线', () => {
   it('扫描范围有效（防止路径写错导致空跑通过）', () => {
     expect(sidebarSource.length).toBeGreaterThan(2000)
     expect(appSource.length).toBeGreaterThan(2000)
   })
 
-  it('侧栏不再渲染历史会话分区及其筛选逻辑', () => {
-    const forbidden = [
-      '最近',
-      '历史会话',
-      '搜索会话',
-      'groupConversations',
-      'dayKey',
-      'onSelectConversation',
-      'ConversationSummary',
-      'conversation.title'
-    ]
-    const hits = forbidden.filter((token) => sidebarSource.includes(token))
-    expect(hits).toEqual([])
+  it('侧栏不再渲染旧版伴侣角色列表', () => {
+    expect(sidebarSource).not.toContain('bots.map')
+    expect(sidebarSource).not.toContain('onSelectBot')
   })
 
-  it('侧栏保留角色伴侣入口与新建对话', () => {
-    expect(sidebarSource).toContain('智能体')
-    expect(sidebarSource).toContain('bots.map')
-    expect(sidebarSource).toContain('onSelectBot')
+  it('侧栏包含 Antigravity 骨架要素与 Projects 对话树，且不展示冗余徽章与状态条', () => {
     expect(sidebarSource).toContain('新对话')
     expect(sidebarSource).toContain('aria-label="主导航"')
+    expect(sidebarSource).toContain('PROJECTS')
+    expect(sidebarSource).toContain('<details')
+    expect(sidebarSource).toContain('conversations.map')
+    expect(sidebarSource).toContain('onSelectConversation')
+    expect(sidebarSource).not.toContain('WORKFLOW')
+    expect(sidebarSource).not.toContain('RUNTIME:')
   })
 
-  it('App 不再向 Sidebar 传会话列表与跨角色选择回调', () => {
+  it('App 将对话列表与选择回调接入 Sidebar，并在顶栏与欢迎页保留伴侣切换接线', () => {
     const sidebarJsx = extractSidebarJsx(appSource)
-    expect(sidebarJsx).not.toContain('conversations=')
-    expect(sidebarJsx).not.toContain('onSelectConversation')
-    // 反孤岛：角色入口必须仍被实际接线
-    expect(sidebarJsx).toContain('bots={bots}')
-    expect(sidebarJsx).toContain('onSelectBot={handleSelectBot}')
+    expect(sidebarJsx).toContain('conversations={conversations}')
+    expect(sidebarJsx).toContain('onSelectConversation={handleSelectConversation}')
+    expect(appSource).toContain('handleSelectBot')
   })
 })

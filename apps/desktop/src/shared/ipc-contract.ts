@@ -32,6 +32,7 @@ import type {
   TaskTimeline
 } from './domain'
 import type { AppearanceView, ThemePreference } from './theme'
+import type { AgentEngineId, ExternalAgentId } from './agent-engines'
 
 export type { AppearanceView, ThemePreference }
 
@@ -85,7 +86,34 @@ export type RunTaskIpcResult =
     }
   | { ok: false; code: IpcErrorCode; message: string }
 
-export type SendMessageIpcResult = RunTaskIpcResult & { conversationId: string }
+export type ConversationTurnResult =
+  RunTaskIpcResult | { ok: true; taskId: string; status: 'cancelled'; reason: string }
+
+export type SendMessageIpcResult = ConversationTurnResult & { conversationId: string }
+
+export interface ConversationSendInput {
+  conversationId: string | null
+  text: unknown
+  botId?: string | null
+  engineId?: AgentEngineId
+}
+
+export interface ExternalAgentSetting {
+  id: ExternalAgentId
+  name: string
+  path: string | null
+  source: 'settings' | 'environment' | 'detected' | null
+  status: 'ready' | 'missing' | 'adapter-needed' | 'invalid'
+  hint?: string
+}
+
+export interface CustomExternalAgentInput {
+  name: string
+  args: string[]
+}
+
+export type ExternalAgentSettingsResult =
+  { ok: true; engines: ExternalAgentSetting[] } | { ok: false; message: string }
 
 export interface RunWorkflowInput {
   workflowId: string
@@ -195,6 +223,7 @@ export interface ConversationSummary {
   id: string
   title: string
   updatedAt: string
+  engineId?: ExternalAgentId
 }
 export interface BotView {
   id: string
@@ -219,7 +248,12 @@ export interface MessageView {
 }
 
 export type ListConversationsResult =
-  | { ok: true; conversations: ConversationSummary[] }
+  | {
+      ok: true
+      conversations: ConversationSummary[]
+      externalEngines?: ExternalAgentId[]
+      externalEngineLabels?: Partial<Record<ExternalAgentId, string>>
+    }
   | { ok: false; code: IpcErrorCode; message: string }
 
 export type ListBotsResult =

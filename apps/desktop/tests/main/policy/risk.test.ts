@@ -62,7 +62,8 @@ describe('assessRisk：与 registry 对账', () => {
       'viking_read_l2',
       'skill_search',
       'skill_read',
-      'web_search'
+      'web_search',
+      'web_fetch'
     ])
     expect(listByKind('WRITE').map((c) => c.name)).toEqual([
       'filesystem_create_dir',
@@ -73,7 +74,7 @@ describe('assessRisk：与 registry 对账', () => {
       'notification_send',
       'terminal_execute',
       'code_interpreter',
-      'viking_write_l2',
+      'viking_write_l2'
     ])
   })
 })

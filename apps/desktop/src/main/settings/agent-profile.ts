@@ -1,5 +1,6 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
+import { PRODUCT_NAME } from '../../shared/product-name'
 
 import { SETTINGS_ERROR_CODE } from './error-code'
 
@@ -15,7 +16,7 @@ export const NAME_MAX_LENGTH = 40
 export const PERSONA_MAX_LENGTH = 2000
 
 export const DEFAULT_AGENT_PROFILE: AgentProfile = {
-  name: 'Saki Bot',
+  name: PRODUCT_NAME,
   persona: '',
   reasoningSummary: false
 }

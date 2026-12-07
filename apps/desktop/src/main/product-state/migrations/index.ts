@@ -9,6 +9,9 @@ import { M0007_CREATE_REMINDERS } from './0007-create-reminders'
 import { M0008_SCOPE_PERMISSION_UNIQUE_BY_TASK } from './0008-scope-permission-unique-by-task'
 import { M0009_CREATE_CONVERSATIONS } from './0009-create-conversations'
 import { M0010_CREATE_BOTS } from './0010-create-bots'
+import { M0011_RENAME_DEFAULT_BOT } from './0011-rename-default-bot'
+import { M0012_CONVERSATION_ENGINES } from './0012-conversation-engines'
+import { M0013_EXPAND_CONVERSATION_ENGINES } from './0013-expand-conversation-engines'
 
 export type { Migration }
 
@@ -22,5 +25,8 @@ export const MIGRATIONS: Migration[] = [
   M0007_CREATE_REMINDERS,
   M0008_SCOPE_PERMISSION_UNIQUE_BY_TASK,
   M0009_CREATE_CONVERSATIONS,
-  M0010_CREATE_BOTS
+  M0010_CREATE_BOTS,
+  M0011_RENAME_DEFAULT_BOT,
+  M0012_CONVERSATION_ENGINES,
+  M0013_EXPAND_CONVERSATION_ENGINES
 ]

@@ -1,13 +1,10 @@
 import { useEffect, useState } from 'react'
 import {
-  ArrowRight,
   CalendarClock,
   CheckCircle2,
-  Circle,
   FileCheck2,
   FolderCheck,
   FolderPlus,
-  LoaderCircle,
   Play,
   RotateCcw,
   Sparkles,
@@ -15,6 +12,8 @@ import {
   Zap
 } from 'lucide-react'
 import type { RunWorkflowIpcResult, SummaryFact } from '../../../shared/ipc-contract'
+import { ASCII_STATUS_GLYPHS, getTreeConnector } from '@renderer/lib/ascii-micro'
+import { AsciiProgressBar, AsciiSpinner } from './AsciiPrimitives'
 import { Badge } from './ui/badge'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './ui/card'
 import { cn } from '@renderer/lib/utils'
@@ -161,16 +160,43 @@ export function WorkflowCenter({ onCompleted }: WorkflowCenterProps): React.JSX.
     }
   }
 
+  const completedCount = stepStatuses.filter((s) => s === 'completed').length
+
   const renderStepStatusIcon = (status: StepStatus): React.JSX.Element => {
     switch (status) {
       case 'running':
-        return <LoaderCircle size={18} className="animate-spin text-primary" />
+        return (
+          <span className="grid size-7 place-items-center rounded-full bg-tonal font-mono text-[12px] text-tonal-foreground">
+            <AsciiSpinner />
+          </span>
+        )
       case 'completed':
-        return <CheckCircle2 size={18} className="text-success" />
+        return (
+          <span
+            aria-hidden="true"
+            className="grid size-7 place-items-center rounded-full bg-surface-high font-mono text-[12px] text-success"
+          >
+            {ASCII_STATUS_GLYPHS.success}
+          </span>
+        )
       case 'failed':
-        return <XCircle size={18} className="text-destructive" />
+        return (
+          <span
+            aria-hidden="true"
+            className="grid size-7 place-items-center rounded-full bg-destructive/15 font-mono text-[12px] text-destructive"
+          >
+            {ASCII_STATUS_GLYPHS.failed}
+          </span>
+        )
       default:
-        return <Circle size={18} className="text-muted-foreground/40" />
+        return (
+          <span
+            aria-hidden="true"
+            className="grid size-7 place-items-center rounded-full bg-surface-high/60 font-mono text-[12px] text-muted-foreground/60"
+          >
+            {ASCII_STATUS_GLYPHS.pending}
+          </span>
+        )
     }
   }
 
@@ -180,6 +206,9 @@ export function WorkflowCenter({ onCompleted }: WorkflowCenterProps): React.JSX.
         <div className="flex min-w-0 items-baseline gap-2">
           <h2 className="m-0 flex items-center gap-1.5 text-[13px] font-semibold">
             <Zap size={14} className="text-muted-foreground" />
+            <span aria-hidden="true" className="font-mono text-gold">
+              ::
+            </span>
             工作流
           </h2>
           <span className="truncate text-[11.5px] text-muted-foreground">
@@ -217,7 +246,19 @@ export function WorkflowCenter({ onCompleted }: WorkflowCenterProps): React.JSX.
           <CardContent className="space-y-6 pt-2">
             {/* 静态步骤时间线 */}
             <div className="space-y-3">
-              <div className="text-[12px] font-medium text-foreground">执行步骤</div>
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-mono text-[11px] uppercase tracking-[0.06em] text-muted-foreground">
+                  :: 执行步骤
+                </span>
+                <AsciiProgressBar
+                  value={completedCount}
+                  max={GOLDEN_PATH_STEPS.length}
+                  width={12}
+                  showPercent
+                  label="工作流进度"
+                  className="text-[11px] text-gold"
+                />
+              </div>
               <div className="grid gap-2.5 sm:grid-cols-1">
                 {GOLDEN_PATH_STEPS.map((step, idx) => {
                   const status = stepStatuses[idx]
@@ -274,7 +315,7 @@ export function WorkflowCenter({ onCompleted }: WorkflowCenterProps): React.JSX.
               <div className="text-[12px] text-muted-foreground">
                 {running ? (
                   <span className="flex items-center gap-1.5 text-primary">
-                    <LoaderCircle size={14} className="animate-spin" />
+                    <AsciiSpinner className="text-gold" />
                     工作流正在自主执行，遇到写入权限时将弹出确认窗口…
                   </span>
                 ) : activeTaskId ? (
@@ -290,11 +331,11 @@ export function WorkflowCenter({ onCompleted }: WorkflowCenterProps): React.JSX.
                 type="button"
                 disabled={running}
                 onClick={handleRun}
-                className="flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-[13px] font-medium text-primary-foreground hover:bg-primary/90 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring/60 disabled:pointer-events-none disabled:opacity-50"
+                className="flex items-center gap-2 rounded-full m3-state bg-primary px-5 py-2.5 text-[13px] font-medium text-primary-foreground shadow-[var(--elevation-1)] hover:bg-primary/90 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring/60 disabled:pointer-events-none disabled:opacity-50"
               >
                 {running ? (
                   <>
-                    <LoaderCircle size={15} className="animate-spin" />
+                    <AsciiSpinner />
                     <span>执行中…</span>
                   </>
                 ) : result !== null ? (
@@ -375,12 +416,16 @@ export function WorkflowCenter({ onCompleted }: WorkflowCenterProps): React.JSX.
 
         {/* 实时运行日志控制台 */}
         {logs.length > 0 && (
-          <div className="rounded-xl border border-border/60 bg-card p-4">
-            <div className="mb-2 text-[12px] font-medium text-muted-foreground">实时执行日志：</div>
+          <div className="ascii-dot-grid rounded-2xl m3-squircle border border-border/60 bg-surface-lowest p-4">
+            <div className="mb-2 font-mono text-[11px] uppercase tracking-[0.06em] text-muted-foreground">
+              :: 实时执行日志
+            </div>
             <div className="max-h-40 space-y-1 overflow-y-auto font-mono text-[11px] text-muted-foreground">
               {logs.map((log, idx) => (
                 <div key={idx} className="flex items-center gap-2">
-                  <ArrowRight size={11} className="shrink-0 text-primary/70" />
+                  <span aria-hidden="true" className="shrink-0 text-gold/70">
+                    {getTreeConnector(idx, logs.length)}
+                  </span>
                   <span>{log}</span>
                 </div>
               ))}

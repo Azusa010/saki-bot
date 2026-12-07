@@ -1,221 +1,232 @@
-import { Activity, Database, MessageSquare, Plus, Settings, Zap } from 'lucide-react'
-import type { BotView, RuntimeStatus, WorkspaceView } from '../../../shared/ipc-contract'
+import { Database, Plus, Settings, X, Zap } from 'lucide-react'
+import type { ConversationSummary, WorkspaceView } from '../../../shared/ipc-contract'
+import { getTreeConnector } from '@renderer/lib/ascii-micro'
+import { AsciiSpinner } from './AsciiPrimitives'
 import { cn } from '@renderer/lib/utils'
-import { WorkspaceChip } from './WorkspaceChip'
 
 export type AppView = 'chat' | 'workflows' | 'settings'
 
 export interface SidebarProps {
+  conversations: ConversationSummary[]
   selectedConversationId: string | null
-  runtimeStatus: RuntimeStatus | null
+  running?: boolean
   indexedCount: number | null
   activeView: AppView
-  bots?: BotView[]
-  activeBotId?: string | null
   workspace?: WorkspaceView | null
   onSelectView: (view: AppView) => void
-  onSelectBot?: (bot: BotView) => void
-  onCreateBot?: () => void
-  onEditBot?: (bot: BotView) => void
+  onSelectConversation: (conversationId: string) => void
   onNewChat: () => void
   onOpenIndex: () => void
-  onOpenDiagnostics: () => void
   onSettings: () => void
   onSwitchWorkspace?: (dir: string) => void
   onChooseWorkspace?: () => void
   onRemoveWorkspaceBookmark?: (dir: string) => void
 }
 
-const RUNTIME_LABELS: Record<RuntimeStatus['state'], { text: string; dot: string }> = {
-  ready: { text: '运行时就绪', dot: 'bg-success' },
-  starting: { text: '运行时启动中', dot: 'bg-warning' },
-  crashed: { text: '运行时崩溃', dot: 'bg-destructive' },
-  stopped: { text: '运行时未启动', dot: 'bg-muted-foreground' }
+function dirDisplayName(dir: string): string {
+  if (!dir) return 'default-workspace'
+  return dir.split(/[\\/]/).filter(Boolean).pop() ?? dir
 }
 
 export function Sidebar({
+  conversations,
   selectedConversationId,
-  runtimeStatus,
+  running = false,
   indexedCount,
   activeView,
-  bots = [],
-  activeBotId,
   workspace = null,
   onSelectView,
-  onSelectBot,
-  onCreateBot,
-  onEditBot,
+  onSelectConversation,
   onNewChat,
   onOpenIndex,
-  onOpenDiagnostics,
   onSettings,
   onSwitchWorkspace,
   onChooseWorkspace,
   onRemoveWorkspaceBookmark
 }: SidebarProps): React.JSX.Element {
-  const runtime = RUNTIME_LABELS[runtimeStatus?.state ?? 'stopped']
-
-  const navItems = [
-    { id: 'chat' as const, label: '对话', icon: MessageSquare },
-    { id: 'workflows' as const, label: '工作流', icon: Zap }
-  ]
+  const currentWorkspace = workspace?.current ?? ''
+  const currentWorkspaceName = dirDisplayName(currentWorkspace)
+  const otherBookmarks = (workspace?.bookmarks ?? []).filter((dir) => dir !== currentWorkspace)
 
   return (
-    <aside className="flex w-[260px] shrink-0 flex-col border-r border-border bg-background">
-      {/* 会话入口统一收敛到「智能体」分区，这里只留新建 */}
-      <div className="flex shrink-0 flex-col gap-1.5 px-2 pt-2">
+    <aside className="flex w-[272px] shrink-0 flex-col border-r border-border/50 bg-surface-low opacity-80 transition-opacity duration-300 hover:opacity-100 focus-within:opacity-100">
+      {/* 顶部主动作：+ 新对话（M3 Extended FAB） */}
+      <div className="shrink-0 p-3">
         <button
           type="button"
           onClick={onNewChat}
-          className="flex h-[34px] w-full items-center gap-2 rounded-[9px] border border-border px-2.5 text-[13px] font-medium text-foreground transition-colors hover:bg-secondary/70"
+          className="flex h-11 w-full items-center gap-2.5 rounded-2xl m3-squircle m3-state bg-tonal px-4 font-sans text-[13px] font-medium text-tonal-foreground shadow-[var(--elevation-1)] hover:shadow-[var(--elevation-2)] active:scale-[0.98]"
         >
-          <Plus size={15} className="text-muted-foreground" />
-          新对话
-          <kbd className="ml-auto rounded border border-border px-1 py-[0.5px] font-mono text-[9.5px] font-normal text-muted-foreground">
+          <Plus size={16} />
+          <span>新对话</span>
+          <kbd className="ml-auto rounded-full bg-background/50 px-2 py-0.5 font-mono text-[10px] font-normal text-tonal-foreground/80">
             ⌘N
           </kbd>
         </button>
       </div>
 
-      <div className="mt-3 min-h-0 flex-1 overflow-y-auto px-2 pb-2">
-        {/* 视图 */}
-        <nav aria-label="主导航" className="flex flex-col gap-[1px]">
-          {navItems.map((item) => {
-            const Icon = item.icon
-            const active = activeView === item.id
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => onSelectView(item.id)}
-                className={cn(
-                  'flex h-8 items-center gap-2.5 rounded-[8px] px-2.5 text-[13px] transition-colors',
-                  active
-                    ? 'bg-secondary font-medium text-foreground'
-                    : 'text-foreground/80 hover:bg-secondary/70 hover:text-foreground'
-                )}
-              >
-                <Icon size={15} className={active ? 'text-foreground' : 'text-muted-foreground'} />
-                {item.label}
-              </button>
-            )
-          })}
+      <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-3">
+        {/* 全局导航 */}
+        <nav aria-label="主导航" className="flex flex-col gap-1 border-b border-border/50 pb-3">
+          <button
+            type="button"
+            onClick={() => onSelectView('workflows')}
+            className={cn(
+              'flex h-9 items-center gap-2.5 rounded-full m3-state px-3.5 text-[13px]',
+              activeView === 'workflows'
+                ? 'm3-pill-active bg-tonal font-medium text-tonal-foreground'
+                : 'text-foreground/80 hover:bg-surface-high/70 hover:text-foreground'
+            )}
+          >
+            <Zap
+              size={14}
+              className={
+                activeView === 'workflows' ? 'text-tonal-foreground' : 'text-muted-foreground'
+              }
+            />
+            <span>自动化</span>
+          </button>
+
           <button
             type="button"
             onClick={onOpenIndex}
-            className="flex h-8 items-center gap-2.5 rounded-[8px] px-2.5 text-[13px] text-foreground/80 transition-colors hover:bg-secondary/70 hover:text-foreground"
+            className="flex h-9 items-center gap-2.5 rounded-full m3-state px-3.5 text-[13px] text-foreground/80 hover:bg-surface-high/70 hover:text-foreground"
           >
-            <Database size={15} className="text-muted-foreground" />
-            索引与记忆
+            <Database size={14} className="text-muted-foreground" />
+            <span>技能与记忆</span>
             {indexedCount !== null && (
-              <span className="ml-auto font-mono text-[10px] text-muted-foreground">
-                {indexedCount}
+              <span className="ml-auto rounded-full bg-surface-container px-2 py-0.5 font-mono text-[10px] text-muted-foreground">
+                {String(indexedCount).padStart(2, '0')}
               </span>
             )}
           </button>
-          <button
-            type="button"
-            onClick={onOpenDiagnostics}
-            className="flex h-8 items-center gap-2.5 rounded-[8px] px-2.5 text-[13px] text-foreground/80 transition-colors hover:bg-secondary/70 hover:text-foreground"
-          >
-            <Activity size={15} className="text-muted-foreground" />
-            运行诊断
-          </button>
         </nav>
 
-        {/* 智能体 */}
-        <div className="mt-5">
-          <div className="mb-1 flex items-center justify-between px-2.5">
-            <span className="text-[11px] font-medium text-muted-foreground">智能体</span>
-            {onCreateBot && (
-              <button
-                type="button"
-                title="新建智能体角色"
-                onClick={onCreateBot}
-                className="grid size-5 place-items-center rounded text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
-              >
-                <Plus size={13} />
-              </button>
-            )}
-          </div>
-          <div className="flex flex-col gap-[1px]">
-            {bots.map((bot) => {
-              const isSelected =
-                bot.id === activeBotId ||
-                (selectedConversationId !== null && bot.conversationId === selectedConversationId)
-              return (
-                <div
-                  key={bot.id}
-                  onClick={() => onSelectBot?.(bot)}
-                  className={cn(
-                    'group flex cursor-pointer items-center gap-2 rounded-[8px] px-2 py-1.5 transition-colors',
-                    isSelected ? 'bg-secondary' : 'hover:bg-secondary/70'
-                  )}
-                >
-                  <span className="grid size-6 shrink-0 place-items-center rounded-[7px] border border-border bg-background text-[13px] leading-none">
-                    {bot.avatar || '🤖'}
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-1.5">
-                      <span className="truncate text-[12.5px] font-medium text-foreground">
-                        {bot.name}
+        {/* PROJECTS 分组对话树 */}
+        <div className="flex items-center justify-between px-2 pb-1.5 pt-3.5">
+          <span className="font-mono text-[10px] tracking-[0.1em] text-muted-foreground">
+            PROJECTS
+          </span>
+          {onChooseWorkspace && (
+            <button
+              type="button"
+              title="选择或添加工作区项目"
+              onClick={onChooseWorkspace}
+              className="grid size-6 place-items-center rounded-full m3-state font-mono text-muted-foreground hover:bg-surface-high hover:text-foreground"
+            >
+              <Plus size={12} />
+            </button>
+          )}
+        </div>
+
+        <div className="flex flex-col gap-1.5">
+          {/* 当前工作区：默认展开对话线程 */}
+          <details className="folio-details" open>
+            <summary
+              className="rounded-full px-2.5 py-1.5 font-mono text-[12px] font-medium text-foreground transition-colors hover:bg-surface-high/60"
+              title={currentWorkspace || '当前工作区'}
+            >
+              <span className="truncate">{currentWorkspaceName}</span>
+              <span className="ml-auto font-mono text-[10px] text-muted-foreground">
+                {conversations.length}
+              </span>
+            </summary>
+
+            <div className="mt-1 flex flex-col gap-0.5 pl-1.5">
+              {conversations.length === 0 ? (
+                <div className="px-3 py-1.5 font-mono text-[11px] text-muted-foreground">
+                  └─ 暂无历史对话
+                </div>
+              ) : (
+                conversations.map((conv, idx) => {
+                  const active = activeView === 'chat' && selectedConversationId === conv.id
+                  return (
+                    <button
+                      key={conv.id}
+                      type="button"
+                      onClick={() => onSelectConversation(conv.id)}
+                      className={cn(
+                        'flex w-full items-center gap-1.5 rounded-full m3-state px-2.5 py-1.5 text-left',
+                        active
+                          ? 'm3-pill-active bg-tonal font-medium text-tonal-foreground'
+                          : 'text-foreground/80 hover:bg-surface-high/70 hover:text-foreground'
+                      )}
+                    >
+                      <span
+                        aria-hidden="true"
+                        className="shrink-0 font-mono text-[10px] text-muted-foreground/60"
+                      >
+                        {getTreeConnector(idx, conversations.length)}
                       </span>
-                      {bot.isDefault && (
-                        <span className="rounded border border-border px-1 text-[9px] leading-[14px] text-muted-foreground">
-                          默认
+                      {active && running ? (
+                        <AsciiSpinner className="text-[11px] text-tonal-foreground" />
+                      ) : (
+                        <span
+                          aria-hidden="true"
+                          className={cn(
+                            'w-3 shrink-0 text-center font-mono text-[10.5px]',
+                            active ? 'text-tonal-foreground' : 'text-muted-foreground'
+                          )}
+                        >
+                          {active ? '◈' : '·'}
                         </span>
                       )}
-                    </div>
-                    {bot.description && (
-                      <div className="truncate text-[10.5px] text-muted-foreground">
-                        {bot.description}
-                      </div>
-                    )}
-                  </div>
-                  {onEditBot && (
-                    <button
-                      type="button"
-                      title="编辑伴侣设定"
-                      onClick={(event) => {
-                        event.stopPropagation()
-                        onEditBot(bot)
-                      }}
-                      className="rounded p-1 text-[10px] text-muted-foreground opacity-0 transition-opacity hover:text-foreground group-hover:opacity-100"
-                    >
-                      编辑
+                      <span className="min-w-0 flex-1 truncate text-[12.5px]">{conv.title}</span>
                     </button>
-                  )}
-                </div>
-              )
-            })}
-          </div>
+                  )
+                })
+              )}
+            </div>
+          </details>
+
+          {/* 其他书签工作区 */}
+          {otherBookmarks.map((dir) => (
+            <details key={dir} className="folio-details">
+              <summary
+                className="group rounded-full px-2.5 py-1.5 font-mono text-[12px] text-muted-foreground transition-colors hover:bg-surface-high/60 hover:text-foreground"
+                title={dir}
+              >
+                <span className="min-w-0 flex-1 truncate">{dirDisplayName(dir)}</span>
+                {onRemoveWorkspaceBookmark && (
+                  <button
+                    type="button"
+                    title="删除书签"
+                    onClick={(event) => {
+                      event.preventDefault()
+                      event.stopPropagation()
+                      onRemoveWorkspaceBookmark(dir)
+                    }}
+                    className="rounded-full p-0.5 opacity-0 transition-opacity hover:bg-surface-highest hover:text-foreground group-hover:opacity-100"
+                  >
+                    <X size={11} />
+                  </button>
+                )}
+              </summary>
+              <div className="mt-1 pl-2">
+                {onSwitchWorkspace && (
+                  <button
+                    type="button"
+                    onClick={() => onSwitchWorkspace(dir)}
+                    className="w-full rounded-full px-3 py-1.5 text-left font-mono text-[11px] text-gold hover:bg-surface-high/70"
+                  >
+                    └─ 切换到此工作区
+                  </button>
+                )}
+              </div>
+            </details>
+          ))}
         </div>
       </div>
 
-      {/* 状态与设置 */}
-      <div className="shrink-0 border-t border-border px-2 py-2">
-        <div className="flex items-center gap-2 px-2.5 py-1 text-[11px] text-muted-foreground">
-          <span className={cn('size-1.5 shrink-0 rounded-full', runtime.dot)} />
-          <span className="truncate">
-            {runtime.text}
-            {indexedCount !== null && ` · 索引 ${indexedCount} 份`}
-          </span>
-        </div>
-        {onSwitchWorkspace && onChooseWorkspace && onRemoveWorkspaceBookmark && (
-          <WorkspaceChip
-            workspace={workspace}
-            onSwitch={onSwitchWorkspace}
-            onChoose={onChooseWorkspace}
-            onRemoveBookmark={onRemoveWorkspaceBookmark}
-          />
-        )}
+      {/* 底部设置 */}
+      <div className="shrink-0 border-t border-border/50 bg-surface-low p-3">
         <button
           type="button"
           onClick={onSettings}
-          className="flex h-8 w-full items-center gap-2.5 rounded-[8px] px-2.5 text-[13px] text-foreground/80 transition-colors hover:bg-secondary/70 hover:text-foreground"
+          className="flex h-9 w-full items-center gap-2.5 rounded-full m3-state px-3.5 text-[13px] text-foreground/80 hover:bg-surface-high/70 hover:text-foreground"
         >
-          <Settings size={15} className="text-muted-foreground" />
-          设置
+          <Settings size={14} className="text-muted-foreground" />
+          <span>设置与诊断</span>
         </button>
       </div>
     </aside>

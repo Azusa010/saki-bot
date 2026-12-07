@@ -6,6 +6,7 @@ import type {
   RuntimeStatus
 } from '../../../shared/ipc-contract'
 import { formatOccurredAt, PERMISSION_STATE_LABELS } from '../view-model'
+import { AsciiSpinner } from './AsciiPrimitives'
 import { Button } from './ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from './ui/dialog'
 import { Separator } from './ui/separator'
@@ -48,17 +49,27 @@ function DiagnosticsBody({ taskId }: { taskId: string | null }): React.JSX.Eleme
   return (
     <>
       <div className="flex items-center justify-between gap-3">
-        <p className="m-0 text-[12px] text-muted-foreground">
-          {status === null ? '读取运行时状态中…' : `运行时状态：${status.state}`}
+        <p className="m-0 flex items-center gap-1.5 font-mono text-[12px] text-muted-foreground">
+          <span aria-hidden="true" className="text-gold">
+            ::
+          </span>
+          {status === null ? (
+            <>
+              <AsciiSpinner className="text-gold" />
+              <span>读取运行时状态中…</span>
+            </>
+          ) : (
+            <span>RUNTIME STATUS · {status.state}</span>
+          )}
         </p>
         <Button type="button" variant="secondary" size="sm" onClick={rescan} disabled={scanning}>
-          <ScanSearch size={14} />
+          {scanning ? <AsciiSpinner /> : <ScanSearch size={14} />}
           {scanning ? '扫描中…' : '扫描工作区'}
         </Button>
       </div>
 
       {status !== null && (
-        <pre className="max-h-40 overflow-auto rounded-md border border-border bg-card p-3 font-mono text-[11px] text-muted-foreground">
+        <pre className="ascii-dot-grid max-h-40 overflow-auto rounded-2xl border border-border bg-surface-lowest p-3 font-mono text-[11px] text-muted-foreground">
           {JSON.stringify(status, null, 2)}
         </pre>
       )}
@@ -176,7 +187,9 @@ function PermissionSection({ taskId }: { taskId: string | null }): React.JSX.Ele
 
   return (
     <section className="space-y-2">
-      <h3 className="m-0 text-[13px] font-semibold">权限记录</h3>
+      <h3 className="m-0 font-mono text-[12px] uppercase tracking-[0.06em] text-muted-foreground">
+        :: PERMISSION LOG
+      </h3>
       {body}
     </section>
   )
@@ -192,9 +205,7 @@ export function DiagnosticsDialog({
       <DialogContent className="max-w-2xl">
         <DialogHeader>
           <DialogTitle>运行诊断</DialogTitle>
-          <DialogDescription>
-            运行时状态、工作区扫描结果与当前会话的权限记录。
-          </DialogDescription>
+          <DialogDescription>运行时状态、工作区扫描结果与当前会话的权限记录。</DialogDescription>
         </DialogHeader>
         {open && <DiagnosticsBody key={taskId ?? 'none'} taskId={taskId} />}
       </DialogContent>

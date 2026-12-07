@@ -1,5 +1,6 @@
 import type { PlanStep } from '../../shared/domain'
 import type { TaskScope } from '../capabilities/scope'
+import type { ExternalAgentId } from '../../shared/agent-engines'
 
 /**
  * 一个正在跑的任务在策略眼里的样子。
@@ -9,6 +10,8 @@ export interface ActiveTask {
   readonly goal: string
   readonly plan: readonly PlanStep[]
   readonly scope?: TaskScope
+  readonly engineId?: ExternalAgentId
+  readonly signal: AbortSignal
   executedCalls: number
 }
 
@@ -24,17 +27,28 @@ export class TaskBusyError extends Error {
 
 // 当前正在跑的任务
 let current: ActiveTask | null = null
+let taskController: AbortController | null = null
 
 export function beginTask(
   taskId: string,
   goal: string,
   plan: readonly PlanStep[],
-  scope?: TaskScope
+  scope?: TaskScope,
+  engineId?: ExternalAgentId
 ): ActiveTask {
   if (current !== null) {
     throw new TaskBusyError(current.taskId)
   }
-  current = { taskId, goal, plan, scope, executedCalls: 0 }
+  taskController = new AbortController()
+  current = {
+    taskId,
+    goal,
+    plan,
+    scope,
+    signal: taskController.signal,
+    executedCalls: 0,
+    ...(engineId ? { engineId } : {})
+  }
   return current
 }
 
@@ -42,7 +56,14 @@ export function beginTask(
  *  抛了就会盖掉真正的失败原因。
  */
 export function endTask(): void {
+  cancelActiveTask()
   current = null
+  taskController = null
+}
+
+/** 撤销执行权限，任务仍占槽，直到调用方记录终态。 */
+export function cancelActiveTask(): void {
+  taskController?.abort()
 }
 
 export function currentTask(): ActiveTask | null {

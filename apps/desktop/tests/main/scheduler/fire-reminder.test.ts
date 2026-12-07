@@ -21,7 +21,6 @@ import {
   fireReminder,
   NOTIFICATION_FAILED_EVENT,
   NOTIFICATION_SENT_EVENT,
-  NOTIFICATION_TITLE,
   type FireReminderDeps
 } from '../../../src/main/scheduler/fire-reminder'
 
@@ -111,9 +110,9 @@ describe('fireReminder：到时发送一次', () => {
     const outcome = await fireReminder(reminders.findById('r-1')!, makeDeps())
 
     expect(outcome).toEqual({ kind: 'sent', sentAt: NOW })
-    // 端口收到的标题是常量、正文是落库的 message——不是任何调用方现编的
+    // 端口收到当前产品名，正文来自已落库的提醒。
     expect(portCalls).toBe(1)
-    expect(sentRequests[0]).toEqual({ title: NOTIFICATION_TITLE, body: MESSAGE })
+    expect(sentRequests[0]).toEqual({ title: 'saki-bot 提醒', body: MESSAGE })
 
     // 记录结果：fired + firedAt，整个触发用同一个 stamp
     const row = reminders.findById('r-1')

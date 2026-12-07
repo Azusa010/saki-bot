@@ -1,5 +1,5 @@
 import type { PlanRecord, TaskTimeline } from '../../../shared/ipc-contract'
-import type { LiveStreamState } from '../view-model'
+import type { LiveStreamState, ThinkingSegment } from '../view-model'
 import type {
   NoticeStepView,
   ThoughtChainStep,
@@ -314,17 +314,89 @@ export function eventsToSteps(
   return steps
 }
 
+function interleaveThinkingSegments(
+  eventSteps: ThoughtChainStep[],
+  segments: readonly ThinkingSegment[],
+  options: {
+    taskId: string
+    isLive: boolean
+    hasReplyStarted: boolean
+    completedStatus: 'success' | 'failed' | 'running'
+    planItems?: ThoughtPlanItem[]
+    startedAt?: string
+  }
+): ThoughtChainStep[] {
+  const nonEmpty = segments.filter((seg) => seg.text.trim().length > 0)
+  const result: ThoughtChainStep[] = []
+  let segCursor = 0
+  let toolCount = 0
+  const hasRunningTool = eventSteps.some(
+    (step) => step.type === 'tool' && step.status === 'running'
+  )
+
+  const pushThought = (seg: ThinkingSegment, idx: number, isTrailing: boolean): void => {
+    const isRunning = options.isLive && isTrailing && !options.hasReplyStarted && !hasRunningTool
+    result.push({
+      id: `${options.isLive ? 'live-thinking' : 'thinking'}-${options.taskId}-${seg.afterToolCount}-${idx}`,
+      type: 'thought',
+      title: seg.afterToolCount === 0 ? '首次思考' : '工具后思考',
+      status: options.isLive ? (isRunning ? 'running' : 'success') : options.completedStatus,
+      thinkingText: seg.text,
+      planSteps: idx === 0 && options.planItems?.length ? options.planItems : undefined,
+      startedAt: options.startedAt
+    })
+  }
+
+  for (const step of eventSteps) {
+    while (segCursor < nonEmpty.length && nonEmpty[segCursor].afterToolCount <= toolCount) {
+      pushThought(nonEmpty[segCursor], segCursor, false)
+      segCursor++
+    }
+    result.push(step)
+    if (step.type === 'tool') {
+      toolCount++
+    }
+  }
+
+  while (segCursor < nonEmpty.length) {
+    const isTrailing = segCursor === nonEmpty.length - 1
+    pushThought(nonEmpty[segCursor], segCursor, isTrailing)
+    segCursor++
+  }
+
+  return result
+}
+
 /**
  * 将完整的历史 TaskTimeline 转换为结构化步骤
  */
 export function timelineToSteps(
   timeline: TaskTimeline | null,
-  cachedThinking?: string
+  cachedThinking?: string,
+  thinkingSegments?: readonly ThinkingSegment[]
 ): ThoughtChainStep[] {
   if (!timeline) return []
 
   const isCompleted = timeline.task.status === 'completed'
   const planItems = buildPlanItems(timeline.plan, isCompleted)
+  const eventSteps = eventsToSteps(timeline.events)
+  const completedStatus = isCompleted
+    ? 'success'
+    : timeline.task.status === 'failed'
+      ? 'failed'
+      : 'running'
+
+  if (thinkingSegments && thinkingSegments.some((seg) => seg.text.trim().length > 0)) {
+    return interleaveThinkingSegments(eventSteps, thinkingSegments, {
+      taskId: timeline.task.id,
+      isLive: false,
+      hasReplyStarted: true,
+      completedStatus,
+      planItems: planItems.length > 0 ? planItems : undefined,
+      startedAt: timeline.task.createdAt
+    })
+  }
+
   const steps: ThoughtChainStep[] = []
   const hasThinking = typeof cachedThinking === 'string' && cachedThinking.trim().length > 0
 
@@ -334,7 +406,7 @@ export function timelineToSteps(
       id: `plan-${timeline.task.id}`,
       type: 'thought',
       title: hasThinking ? '推理过程与执行计划' : '制定执行计划与策略',
-      status: isCompleted ? 'success' : timeline.task.status === 'failed' ? 'failed' : 'running',
+      status: completedStatus,
       thinkingText: hasThinking
         ? cachedThinking
         : `为目标「${timeline.task.goal}」拆解的执行步骤：`,
@@ -344,7 +416,6 @@ export function timelineToSteps(
     steps.push(thoughtStep)
   }
 
-  const eventSteps = eventsToSteps(timeline.events)
   steps.push(...eventSteps)
   return steps
 }
@@ -352,8 +423,23 @@ export function timelineToSteps(
 /**
  * 将流式 LiveStreamState 转换为实时步骤列表
  */
-export function streamStateToSteps(state: LiveStreamState | null): ThoughtChainStep[] {
+export function streamStateToSteps(
+  state: LiveStreamState | null,
+  thinkingSegments?: readonly ThinkingSegment[]
+): ThoughtChainStep[] {
   if (!state) return []
+
+  const eventSteps = state.events && state.events.length > 0 ? eventsToSteps(state.events) : []
+
+  if (thinkingSegments && thinkingSegments.some((seg) => seg.text.trim().length > 0)) {
+    return interleaveThinkingSegments(eventSteps, thinkingSegments, {
+      taskId: state.taskId ?? 'current',
+      isLive: true,
+      hasReplyStarted: state.reply.trim().length > 0,
+      completedStatus: 'running'
+    })
+  }
+
   const steps: ThoughtChainStep[] = []
 
   // 如果有思考内容，作为实时思考卡片。thinking 是全程累加串：
@@ -370,12 +456,7 @@ export function streamStateToSteps(state: LiveStreamState | null): ThoughtChainS
     })
   }
 
-  // 转换流式事件
-  if (state.events && state.events.length > 0) {
-    const eventSteps = eventsToSteps(state.events)
-    steps.push(...eventSteps)
-  }
-
+  steps.push(...eventSteps)
   return steps
 }
 

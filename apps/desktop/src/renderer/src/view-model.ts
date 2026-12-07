@@ -68,7 +68,7 @@ export const EVENT_LABELS: Readonly<Record<string, string>> = {
   task_failed: '任务失败',
   permission_requested: '请求批准',
   permission_decision: '批准结论',
-  permission_expired: '批准超时',
+  permission_expired: '批准窗口关闭',
   reminder_created: '创建提醒',
   // TASK-026：completed 只由校验结论触发，这三条是闸口的开合记录
   verification_started: '开始校验交付物',
@@ -244,7 +244,7 @@ export function summarizePayload(type: string, payload: unknown): string {
       return label ?? oneLine(decision)
     }
     case 'permission_expired': {
-      return '批准窗口内没有响应'
+      return '批准窗口已关闭'
     }
     case 'reminder_created': {
       // TASK-023 的 reminder_created 事件：时间用本地格式渲染，
@@ -478,4 +478,50 @@ export function applyStreamNotice(
     return { ...state, events: [...state.events, notice.event] }
   }
   return state
+}
+
+export interface ThinkingSegment {
+  /** 该段思考发生在第几个 tool_called 之后（0 = 首次开场思考，k = 第 k 次工具调用之后） */
+  afterToolCount: number
+  text: string
+}
+
+export interface TaskThinkingTrace {
+  toolCount: number
+  segments: ThinkingSegment[]
+}
+
+/** 按时间顺序记录每次工具调用前后的独立思考段（首次思考 + 每次工具后思考各自成段）。 */
+export function applyThinkingTraceNotice(
+  map: Record<string, TaskThinkingTrace>,
+  notice: AgentStreamNotice
+): Record<string, TaskThinkingTrace> {
+  const current = map[notice.taskId] ?? { toolCount: 0, segments: [] }
+  if (notice.kind === 'event' && notice.event.type === 'tool_called') {
+    return {
+      ...map,
+      [notice.taskId]: {
+        ...current,
+        toolCount: current.toolCount + 1
+      }
+    }
+  }
+  if (notice.kind === 'thinking' && notice.delta.length > 0) {
+    const last = current.segments[current.segments.length - 1]
+    const nextSegments =
+      last && last.afterToolCount === current.toolCount
+        ? [
+            ...current.segments.slice(0, -1),
+            { afterToolCount: last.afterToolCount, text: last.text + notice.delta }
+          ]
+        : [...current.segments, { afterToolCount: current.toolCount, text: notice.delta }]
+    return {
+      ...map,
+      [notice.taskId]: {
+        ...current,
+        segments: nextSegments
+      }
+    }
+  }
+  return map
 }

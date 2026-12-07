@@ -143,6 +143,6 @@ describe('Bot 专属伴随会话与任务执行接线 (sendMessage)', () => {
 
     expect(result.ok).toBe(true)
     expect(capturedProfiles.length).toBe(1)
-    expect(capturedProfiles[0].name).toBe('PersonalAgent')
+    expect(capturedProfiles[0].name).toBe('saki-bot')
   })
 })

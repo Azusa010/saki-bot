@@ -12,6 +12,7 @@ import os
 import time
 from collections.abc import Sequence
 from typing import Any
+from uuid import uuid4
 
 from personal_agent.conversation.context.sectioned_prompt import SectionedSystemPrompt
 from personal_agent.conversation.instructions import create_executor_sectioned_prompt
@@ -110,6 +111,8 @@ class ContextManager:
         self._plan: list[PlanStepDto] = list(plan)
         self._observations: list[Observation] = []
         self._tool_calls: list[ToolCallItem | ToolCallDecision] = []
+        self._used_call_ids: set[str] = set()
+        self._pending_calls: dict[str, ToolCallItem] = {}
         self._history: list[Turn] = list(history)
         self._profile = profile
         self._user_memories: list[str] = list(user_memories)
@@ -226,9 +229,13 @@ class ContextManager:
         self._plan = list(plan)
         self._status_bar_manager.init_from_plan(self._plan)
 
-    def record_tool_call(self, call: ToolCallItem | ToolCallDecision) -> None:
-        """记录已发起但尚未匹配到结果的工具调用（供轨迹完整性监控追踪）。"""
+    def record_tool_call[Call: ToolCallItem](self, call: Call) -> Call:
+        """在任务内保留唯一调用 ID，并返回实际要执行的调用。"""
+        if call.callId in self._used_call_ids:
+            call = call.model_copy(update={"callId": f"call-{uuid4().hex}"})
+        self._used_call_ids.add(call.callId)
         self._tool_calls.append(call)
+        self._pending_calls[call.callId] = call
         if self._sliding_window:
             self._sliding_window.ledger.append_event(
                 event_type="tool_call",
@@ -238,8 +245,14 @@ class ContextManager:
                     "arguments": call.arguments,
                 },
             )
+        return call
 
     def record(self, observation: Observation) -> None:
+        call = self._pending_calls.pop(observation.callId, None)
+        if call is not None and call._native_turn is not None:
+            observation._native_turn = call._native_turn
+            observation._native_call_id = call._native_call_id
+        self._used_call_ids.add(observation.callId)
         self._observations.append(observation)
         self._step_observations.append(observation)
         self._status_bar_manager.record_tool_call(observation.capability)
@@ -353,12 +366,8 @@ class ContextManager:
             if observation.callId in self._distilled_cache:
                 cached = self._distilled_cache[observation.callId]
                 observations.append(
-                    Observation(
-                        callId=observation.callId,
-                        capability=observation.capability,
-                        ok=observation.ok,
-                        payload={"summary": cached.summary, "distilled": True},
-                        arguments=observation.arguments,
+                    observation.model_copy(
+                        update={"payload": {"summary": cached.summary, "distilled": True}}
                     )
                 )
             else:
@@ -367,14 +376,8 @@ class ContextManager:
                     observation.arguments, self._maxCharsPerString
                 )
                 observations.append(
-                    Observation(
-                        callId=observation.callId,
-                        capability=observation.capability,
-                        ok=observation.ok,
-                        payload=value,
-                        arguments=args_val
-                        if isinstance(args_val, dict)
-                        else observation.arguments,
+                    observation.model_copy(
+                        update={"payload": value, "arguments": args_val}
                     )
                 )
 

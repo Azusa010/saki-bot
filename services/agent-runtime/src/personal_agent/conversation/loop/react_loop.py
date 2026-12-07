@@ -46,6 +46,7 @@ from personal_agent.conversation.model.gateway import (
 )
 from personal_agent.conversation.sidecar import (
     RejectionCircuitBreaker,
+    SidecarGateResult,
     SidecarLlmClient,
     StreamBarrier,
     compact_and_persist_observation,
@@ -237,7 +238,7 @@ class ReActLoop:
             steps_used += 1
 
             if isinstance(decision, ToolCallDecision):
-                self._context.record_tool_call(decision)
+                decision = self._context.record_tool_call(decision)
                 self._emit(
                     events,
                     EVENT_TOOL_CALLED,
@@ -309,64 +310,24 @@ class ReActLoop:
                             tool_calls_used += 1
                             continue
 
-                # Sidecar 独立安全审查门控
-                if self._barrier is not None and self._circuit_breaker is not None:
-                    assessment = self._barrier.wait_or_pass(
-                        call_id=decision.callId,
-                        capability=decision.capability,
-                        arguments=decision.arguments,
-                        goal=goal,
+                gate_result = self._inspect_call(decision, events, goal)
+                if gate_result.action == "halt":
+                    return self._fail(
+                        events,
+                        gate_result.halt_reason or "Sidecar 安全门控终止任务",
+                        steps_used,
+                        tool_calls_used,
                     )
+                if gate_result.observation is not None:
+                    obs = gate_result.observation
                     self._emit(
                         events,
-                        EVENT_SIDECAR_INSPECTED,
-                        assessment.model_dump(),
+                        EVENT_TOOL_RESULT,
+                        {"callId": obs.callId, "capability": obs.capability, "ok": obs.ok},
                     )
-                    gate_result = evaluate_sidecar_gate(
-                        assessment=assessment,
-                        circuit_breaker=self._circuit_breaker,
-                        sidecar_llm=self._sidecar_llm,
-                        goal=goal,
-                        capability=decision.capability,
-                        arguments=decision.arguments,
-                    )
-                    if gate_result.tripped_event is not None:
-                        self._emit(
-                            events,
-                            EVENT_CIRCUIT_BREAKER_TRIPPED,
-                            gate_result.tripped_event.model_dump(),
-                        )
-
-                    if gate_result.action == "self_heal":
-                        obs = gate_result.observation or Observation(
-                            callId=decision.callId,
-                            capability=decision.capability,
-                            ok=False,
-                            payload={
-                                "error": "sidecar_rejection",
-                                "reason": assessment.reason,
-                            },
-                            arguments=decision.arguments,
-                        )
-                        self._emit(
-                            events,
-                            EVENT_TOOL_RESULT,
-                            {
-                                "callId": obs.callId,
-                                "capability": obs.capability,
-                                "ok": obs.ok,
-                            },
-                        )
-                        self._context.record(obs)
-                        tool_calls_used += 1
-                        continue
-                    if gate_result.action == "halt":
-                        return self._fail(
-                            events,
-                            gate_result.halt_reason or "Sidecar 安全门控终止任务",
-                            steps_used,
-                            tool_calls_used,
-                        )
+                    self._context.record(obs)
+                    tool_calls_used += 1
+                    continue
 
                 try:
                     observation = self._execute(decision)
@@ -452,8 +413,10 @@ class ReActLoop:
             elif isinstance(decision, BatchToolCallDecision):
                 calls_to_execute: list[ToolCallItem] = []
                 synth_obs_map: dict[str, Observation] = {}
-                for call in decision.calls:
-                    self._context.record_tool_call(call)
+                recorded_calls = []
+                for proposed_call in decision.calls:
+                    call = self._context.record_tool_call(proposed_call)
+                    recorded_calls.append(call)
                     self._emit(
                         events,
                         EVENT_TOOL_CALLED,
@@ -498,7 +461,18 @@ class ReActLoop:
                             arguments=call.arguments,
                         )
                     else:
-                        calls_to_execute.append(call)
+                        gate_result = self._inspect_call(call, events, goal)
+                        if gate_result.action == "halt":
+                            return self._fail(
+                                events,
+                                gate_result.halt_reason or "Sidecar 安全门控终止任务",
+                                steps_used,
+                                tool_calls_used,
+                            )
+                        if gate_result.observation is not None:
+                            synth_obs_map[call.callId] = gate_result.observation
+                        else:
+                            calls_to_execute.append(call)
                 real_observations = (
                     execute_tool_calls_batched(
                         calls=calls_to_execute,
@@ -508,7 +482,7 @@ class ReActLoop:
                     else []
                 )
                 real_obs_map = {obs.callId: obs for obs in real_observations}
-                for call in decision.calls:
+                for call in recorded_calls:
                     obs = synth_obs_map.get(call.callId) or real_obs_map.get(
                         call.callId
                     )
@@ -795,6 +769,36 @@ class ReActLoop:
         events.append(event)
         if self._stream is not None:
             self._stream.event(event)
+
+    def _inspect_call(
+        self,
+        call: ToolCallItem,
+        events: list[RunTaskEvent],
+        goal: str,
+    ) -> SidecarGateResult:
+        invalid_arguments = call.invalid_arguments_observation()
+        if invalid_arguments is not None:
+            return SidecarGateResult(action="self_heal", observation=invalid_arguments)
+        if self._barrier is None or self._circuit_breaker is None:
+            return SidecarGateResult(action="proceed")
+        assessment = self._barrier.wait_or_pass(
+            call_id=call.callId,
+            capability=call.capability,
+            arguments=call.arguments,
+            goal=goal,
+        )
+        self._emit(events, EVENT_SIDECAR_INSPECTED, assessment.model_dump())
+        result = evaluate_sidecar_gate(
+            assessment=assessment,
+            circuit_breaker=self._circuit_breaker,
+            sidecar_llm=self._sidecar_llm,
+            goal=goal,
+            capability=call.capability,
+            arguments=call.arguments,
+        )
+        if result.tripped_event is not None:
+            self._emit(events, EVENT_CIRCUIT_BREAKER_TRIPPED, result.tripped_event.model_dump())
+        return result
 
     def _execute(self, decision: ToolCallDecision | ToolCallItem) -> Observation:
         """执行一次工具调用。capability 不在协议枚举内时就地造 Observation，

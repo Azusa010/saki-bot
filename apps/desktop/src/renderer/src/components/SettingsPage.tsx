@@ -26,9 +26,11 @@ import type {
   ThemePreference,
   WorkspaceView
 } from '../../../shared/ipc-contract'
+import { PRODUCT_NAME } from '../../../shared/product-name'
 import { cn } from '@renderer/lib/utils'
 import { Button } from './ui/button'
 import { ErrorLogPanel } from './ErrorLogPanel'
+import { ExternalAgentSettings } from './ExternalAgentSettings'
 import { Input } from './ui/input'
 import { Label } from './ui/label'
 import { Textarea } from './ui/textarea'
@@ -37,6 +39,7 @@ type SettingsTab =
   | 'appearance'
   | 'profile'
   | 'model'
+  | 'engines'
   | 'sidecar'
   | 'knowledge'
   | 'storage'
@@ -74,6 +77,13 @@ const NAV_ITEMS: NavItem[] = [
     label: '通用大模型',
     description: 'OpenAI 兼容接口',
     icon: KeyRound
+  },
+  {
+    id: 'engines',
+    group: '助手',
+    label: '执行引擎',
+    description: '自动检测与自定义 ACP 引擎',
+    icon: Cpu
   },
   {
     id: 'sidecar',
@@ -427,7 +437,7 @@ function SettingsBody({
         sidecarJevApiKey: sidecarJevApiKey.trim() === '' ? undefined : sidecarJevApiKey.trim()
       },
       {
-        name: name.trim() || 'Saki Bot',
+        name: name.trim() || PRODUCT_NAME,
         persona: persona.trim(),
         reasoningSummary
       }
@@ -438,7 +448,7 @@ function SettingsBody({
     void submit(
       { clearSidecarApiKey: true },
       {
-        name: name.trim() || 'Saki Bot',
+        name: name.trim() || PRODUCT_NAME,
         persona: persona.trim(),
         reasoningSummary
       }
@@ -449,7 +459,7 @@ function SettingsBody({
     void submit(
       { clearSidecarJevApiKey: true },
       {
-        name: name.trim() || 'Saki Bot',
+        name: name.trim() || PRODUCT_NAME,
         persona: persona.trim(),
         reasoningSummary
       }
@@ -460,7 +470,7 @@ function SettingsBody({
     void submit(
       { clearApiKey: true },
       {
-        name: name.trim() || 'Saki Bot',
+        name: name.trim() || PRODUCT_NAME,
         persona: persona.trim(),
         reasoningSummary
       }
@@ -471,7 +481,7 @@ function SettingsBody({
     void submit(
       { clearTypesafeApiKey: true },
       {
-        name: name.trim() || 'Saki Bot',
+        name: name.trim() || PRODUCT_NAME,
         persona: persona.trim(),
         reasoningSummary
       }
@@ -482,7 +492,7 @@ function SettingsBody({
     void submit(
       { clearMineruApiKey: true },
       {
-        name: name.trim() || 'Saki Bot',
+        name: name.trim() || PRODUCT_NAME,
         persona: persona.trim(),
         reasoningSummary
       }
@@ -493,7 +503,7 @@ function SettingsBody({
     void submit(
       { clearTavilyApiKey: true },
       {
-        name: name.trim() || 'Saki Bot',
+        name: name.trim() || PRODUCT_NAME,
         persona: persona.trim(),
         reasoningSummary
       }
@@ -504,7 +514,7 @@ function SettingsBody({
     void submit(
       { clearPostgresPassword: true },
       {
-        name: name.trim() || 'Saki Bot',
+        name: name.trim() || PRODUCT_NAME,
         persona: persona.trim(),
         reasoningSummary
       }
@@ -514,14 +524,14 @@ function SettingsBody({
   return (
     <div className="flex h-full w-full overflow-hidden">
       {/* 左侧 Sidebar 选项框 */}
-      <aside className="flex w-[260px] shrink-0 select-none flex-col border-r border-border bg-muted/40 px-2 pb-2 pt-1">
+      <aside className="flex w-[260px] shrink-0 select-none flex-col border-r border-border/50 bg-surface-low px-3 pb-3 pt-2">
         <div className="flex h-11 items-center gap-1.5 px-1">
           <button
             type="button"
             onClick={onBack}
             title="返回对话"
             aria-label="返回对话"
-            className="grid size-7 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+            className="grid size-8 place-items-center rounded-full m3-state text-muted-foreground hover:bg-surface-high hover:text-foreground"
           >
             <ArrowLeft size={16} />
           </button>
@@ -531,7 +541,9 @@ function SettingsBody({
         <nav className="mt-1 flex flex-1 flex-col gap-4 overflow-y-auto">
           {(['助手', '数据', '连接'] as const).map((group) => (
             <div key={group} className="flex flex-col gap-[1px]">
-              <span className="px-2 pb-1 text-[11px] text-muted-foreground">{group}</span>
+              <span className="px-2 pb-1 font-mono text-[10.5px] tracking-[0.06em] text-muted-foreground">
+                :: {group}
+              </span>
               {NAV_ITEMS.filter((item) => item.group === group).map((item) => {
                 const Icon = item.icon
                 const isActive = activeTab === item.id
@@ -544,15 +556,15 @@ function SettingsBody({
                       setFailure(null)
                     }}
                     className={cn(
-                      'flex h-[33px] w-full items-center gap-2.5 rounded-[8px] px-2 text-left text-[13px] transition-colors',
+                      'flex h-9 w-full items-center gap-2.5 rounded-full m3-state px-3.5 text-left text-[13px]',
                       isActive
-                        ? 'bg-secondary font-medium text-foreground'
-                        : 'text-foreground/80 hover:bg-muted hover:text-foreground'
+                        ? 'm3-pill-active bg-tonal font-medium text-tonal-foreground'
+                        : 'text-foreground/80 hover:bg-surface-high/70 hover:text-foreground'
                     )}
                   >
                     <Icon
                       size={15}
-                      className={isActive ? 'text-foreground' : 'text-muted-foreground'}
+                      className={isActive ? 'text-tonal-foreground' : 'text-muted-foreground'}
                     />
                     <span className="truncate">{item.label}</span>
                   </button>
@@ -562,8 +574,8 @@ function SettingsBody({
           ))}
         </nav>
 
-        <div className="mt-auto flex items-center justify-between border-t border-border px-2 pt-2 text-[10px] text-muted-foreground">
-          <span>1.0.4 · 本地运行</span>
+        <div className="mt-auto flex items-center justify-between border-t border-border px-2 pt-2 font-mono text-[10px] text-muted-foreground">
+          <span>◈ 1.0.4 · 本地运行</span>
           <span>私有</span>
         </div>
       </aside>
@@ -573,6 +585,9 @@ function SettingsBody({
         {/* 右侧分区标头 */}
         <header className="flex h-14 shrink-0 items-center border-b border-border px-8">
           <div className="min-w-0">
+            <div className="font-mono text-[9.5px] uppercase tracking-[0.08em] text-gold">
+              :: SETTINGS / {activeTab.toUpperCase()}
+            </div>
             <h2 className="m-0 truncate text-[14.5px] font-semibold tracking-[-0.01em]">
               {NAV_ITEMS.find((item) => item.id === activeTab)?.label ?? '设置'}
             </h2>
@@ -627,6 +642,8 @@ function SettingsBody({
               </div>
             ) : activeTab === 'logs' ? (
               <ErrorLogPanel />
+            ) : activeTab === 'engines' ? (
+              <ExternalAgentSettings onSaved={onSaved} />
             ) : loadError !== null ? (
               <div className="flex h-full items-center justify-center text-[12px] text-destructive">
                 读取设置失败：{loadError}
@@ -680,7 +697,7 @@ function SettingsBody({
                     value={name}
                     maxLength={40}
                     onChange={(e) => setName(e.target.value)}
-                    placeholder="Saki Bot"
+                    placeholder={PRODUCT_NAME}
                     spellCheck={false}
                   />
                 </div>
@@ -1250,7 +1267,12 @@ function SettingsBody({
           {/* 底部操作与状态栏 */}
         </div>
 
-        <footer className="flex shrink-0 items-center gap-2 border-t border-border px-8 py-3">
+        <footer
+          className={cn(
+            'flex shrink-0 items-center gap-2 border-t border-border px-8 py-3',
+            activeTab === 'engines' && 'hidden'
+          )}
+        >
           <div className="mr-auto min-w-0 text-[11.5px]">
             {failure !== null ? (
               <span className="text-destructive">{failure}</span>

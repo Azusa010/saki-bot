@@ -32,6 +32,7 @@ export interface PermissionRequestInput {
   readonly capability: string
   /** 策略第⑥⑦关的产物。*/
   readonly bound: BoundArgs
+  readonly signal?: AbortSignal
 }
 
 /** 挂起等待的结论。approved=false 时带码，调用方直接拿它构造工具失败结果 */
@@ -70,7 +71,7 @@ export interface PermissionBroker {
     taskId: string,
     now?: string
   ): { permission: PermissionRecord; state: PermissionViewState }[]
-  /** 清掉所有挂起的定时器。窗口关闭与应用退出时调 */
+  /** 关闭所有挂起的批准窗口。应用退出时调用。 */
   dispose(): void
 }
 
@@ -93,32 +94,39 @@ export function createPermissionBroker(deps: PermissionBrokerDeps): PermissionBr
   const ttlMs = deps.ttlMs ?? PERMISSION_TTL_MS
 
   interface Waiter {
+    readonly permission: PermissionRecord
     readonly resolve: (outcome: PermissionOutcome) => void
     /** null = 不限期，没有定时器可撤 */
     readonly timer: NodeJS.Timeout | null
     /** 挂起中的 promise：同 (taskId, callId) 的重复 request 复用它，不重复弹卡 */
     readonly promise: Promise<PermissionOutcome>
+    readonly detachAbortListener: () => void
   }
 
   const pending = new Map<string, Waiter>()
 
-  function settle(permissionId: string, outcome: PermissionOutcome): void {
+  function settle(permissionId: string, outcome: PermissionOutcome): boolean {
     const waiter = pending.get(permissionId)
-    if (waiter === undefined) return
+    if (waiter === undefined) return false
     pending.delete(permissionId)
     if (waiter.timer !== null) clearTimeout(waiter.timer)
+    waiter.detachAbortListener()
     waiter.resolve(outcome)
+    return true
   }
 
   function emitExpired(permission: PermissionRecord): void {
     const expiredAt = now()
-    deps.events.append({
-      taskId: permission.taskId,
-      type: PERMISSION_EVENT.EXPIRED,
-      payload: { permissionId: permission.id, expiresAt: permission.expiresAt },
-      occurredAt: expiredAt
-    })
-    deps.notify?.({ kind: 'resolved', permissionId: permission.id, state: 'expired' })
+    try {
+      deps.events.append({
+        taskId: permission.taskId,
+        type: PERMISSION_EVENT.EXPIRED,
+        payload: { permissionId: permission.id, expiresAt: permission.expiresAt },
+        occurredAt: expiredAt
+      })
+    } finally {
+      deps.notify?.({ kind: 'resolved', permissionId: permission.id, state: 'expired' })
+    }
   }
 
   /** 落 requested 事件并推给 Renderer。首次请求与重开窗口共用一条路径。 */
@@ -138,21 +146,21 @@ export function createPermissionBroker(deps: PermissionBrokerDeps): PermissionBr
     deps.notify?.({ kind: 'requested', permission })
   }
 
-  /** 开一个挂起窗口。不限期时没有定时器，只能由用户决定来结算。 */
-  function arm(permission: PermissionRecord): Promise<PermissionOutcome> {
-    const previous = pending.get(permission.id)
-    if (previous !== undefined) {
-      // 正常路径不会走到这里（request 已先复用挂起中的 promise）。
-      // 真走到时把旧窗口按过期结算，绝不能留下永不 resolve 的 caller。
-      if (previous.timer !== null) clearTimeout(previous.timer)
-      pending.delete(permission.id)
-      previous.resolve({
-        approved: false,
-        code: ERROR_CODE.PERMISSION_EXPIRED,
-        reason: `${permission.capability} 的批准窗口已被新的请求取代`
-      })
+  function closeWindow(permission: PermissionRecord, reason: string): void {
+    if (!settle(permission.id, { approved: false, code: ERROR_CODE.PERMISSION_EXPIRED, reason })) {
+      return
     }
+    try {
+      emitExpired(permission)
+    } catch (error) {
+      console.error(`[permission] 无法发布批准窗口 ${permission.id} 的关闭事件`, error)
+    }
+  }
 
+  function openWindow(
+    permission: PermissionRecord,
+    signal?: AbortSignal
+  ): Promise<PermissionOutcome> {
     let resolve: (outcome: PermissionOutcome) => void = () => {}
     const promise = new Promise<PermissionOutcome>((settleRequest) => {
       resolve = settleRequest
@@ -161,21 +169,38 @@ export function createPermissionBroker(deps: PermissionBrokerDeps): PermissionBr
       ttlMs === null
         ? null
         : setTimeout(() => {
-            pending.delete(permission.id)
-            emitExpired(permission)
-            resolve({
-              approved: false,
-              code: ERROR_CODE.PERMISSION_EXPIRED,
-              reason: `${permission.capability} 的批准请求在 ${ttlMs / 1000} 秒内没有响应，已过期`
-            })
+            closeWindow(
+              permission,
+              `${permission.capability} 的批准请求在 ${ttlMs / 1000} 秒内没有响应，已过期`
+            )
           }, ttlMs)
-
-    pending.set(permission.id, { resolve, timer, promise })
+    const onAbort = (): void => closeWindow(permission, '任务已结束，批准窗口已关闭')
+    pending.set(permission.id, {
+      permission,
+      resolve,
+      timer,
+      promise,
+      detachAbortListener: () => signal?.removeEventListener('abort', onAbort)
+    })
+    signal?.addEventListener('abort', onAbort, { once: true })
+    try {
+      emitRequested(permission, permission.requestedAt)
+    } catch (error) {
+      closeWindow(permission, '无法发布批准请求，窗口已关闭')
+      throw error
+    }
     return promise
   }
 
   return {
     async request(input) {
+      if (input.signal?.aborted) {
+        return {
+          approved: false,
+          code: ERROR_CODE.PERMISSION_EXPIRED,
+          reason: '任务已结束，批准窗口已关闭'
+        }
+      }
       const requestedAt = now()
       const fingerprint = fingerprintArguments(input.bound)
       const { sourcePaths, targetPath } = splitPaths(input.capability, input.bound)
@@ -217,8 +242,7 @@ export function createPermissionBroker(deps: PermissionBrokerDeps): PermissionBr
           requestedAt,
           computeExpiresAt(requestedAt, ttlMs)
         )
-        emitRequested(renewed, requestedAt)
-        return arm(renewed)
+        return openWindow(renewed, input.signal)
       }
 
       const permission: PermissionRecord = {
@@ -237,8 +261,7 @@ export function createPermissionBroker(deps: PermissionBrokerDeps): PermissionBr
       }
 
       deps.permissions.insert(permission)
-      emitRequested(permission, requestedAt)
-      return arm(permission)
+      return openWindow(permission, input.signal)
     },
 
     respond(permissionId, decision, reason: string = '') {
@@ -322,16 +345,19 @@ export function createPermissionBroker(deps: PermissionBrokerDeps): PermissionBr
 
     listForTask(taskId, at) {
       const stamp = at ?? now()
-      return deps.permissions
-        .findByTaskId(taskId)
-        .map((permission) => ({ permission, state: permissionState(permission, stamp) }))
+      return deps.permissions.findByTaskId(taskId).map((permission) => ({
+        permission,
+        state:
+          permission.status === 'pending' && !pending.has(permission.id)
+            ? 'expired'
+            : permissionState(permission, stamp)
+      }))
     },
 
     dispose() {
-      for (const waiter of pending.values()) {
-        if (waiter.timer !== null) clearTimeout(waiter.timer)
+      for (const { permission } of pending.values()) {
+        closeWindow(permission, '应用正在关闭，批准窗口已关闭')
       }
-      pending.clear()
     }
   }
 }

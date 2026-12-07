@@ -1,11 +1,15 @@
-import React, { useRef } from 'react'
-import gsap from 'gsap'
-import { useGSAP } from '@gsap/react'
-import { Code, FileSearch, MessageSquare, Sparkles, Columns2, Bug, Edit2 } from 'lucide-react'
+import React, { useEffect, useState } from 'react'
+import { Edit2 } from 'lucide-react'
 import type { BotView } from '../../../shared/ipc-contract'
+import type { AsciiPlateKey } from '@renderer/lib/ascii-plates'
+import { resolveCircadianMood } from '@renderer/lib/circadian'
+import { AsciiArtExhibit } from './AsciiArtExhibit'
+import { AsciiRule } from './AsciiInk'
 
 export interface WelcomeViewProps {
   activeBot?: BotView | null
+  plate: AsciiPlateKey
+  animated?: boolean
   onAction: (text: string) => void
   onEditBot?: (bot: BotView) => void
   /** 新对话态把输入区收进同一列，hero 与输入框是一个整体 */
@@ -13,7 +17,6 @@ export interface WelcomeViewProps {
 }
 
 interface SuggestionItem {
-  icon: React.JSX.Element
   text: string
   prompt: string
 }
@@ -21,26 +24,10 @@ interface SuggestionItem {
 function getSuggestionsForBot(bot?: BotView | null): SuggestionItem[] {
   if (!bot) {
     return [
-      {
-        icon: <Sparkles size={18} />,
-        text: '规划项目开发路线',
-        prompt: '帮助我分步骤规划新项目的核心功能与开发路线。'
-      },
-      {
-        icon: <Code size={18} />,
-        text: '编写高内聚组件',
-        prompt: '编写一个遵循规范的高内聚 TypeScript 组件与完备单元测试。'
-      },
-      {
-        icon: <FileSearch size={18} />,
-        text: '本地知识库检索与研读',
-        prompt: '请对当前索引里的 PDF 文档做深入研读与关键信息提取。'
-      },
-      {
-        icon: <MessageSquare size={18} />,
-        text: '方案构思与头脑风暴',
-        prompt: '针对当前业务需求开展头脑风暴并输出可落地的架构建议。'
-      }
+      { text: '规划开发路线', prompt: '帮助我分步骤规划新项目的核心功能与开发路线。' },
+      { text: '编写高内聚组件', prompt: '编写一个遵循规范的高内聚 TypeScript 组件与完备单元测试。' },
+      { text: '研读本地知识库', prompt: '请对当前索引里的 PDF 文档做深入研读与关键信息提取。' },
+      { text: '方案头脑风暴', prompt: '针对当前业务需求开展头脑风暴并输出可落地的架构建议。' }
     ]
   }
 
@@ -54,24 +41,11 @@ function getSuggestionsForBot(bot?: BotView | null): SuggestionItem[] {
     identity.includes('开发')
   ) {
     return [
+      { text: '代码审计与重构', prompt: '请审查我的一段核心代码，指出潜在性能陷阱并给出优雅重构方案。' },
+      { text: '异常诊断排查', prompt: '分析最近一次的异常报错堆栈，指出根本原因并提供最小修复补丁。' },
+      { text: '架构与契约设计', prompt: '为新功能设计模块划分、接口契约与单向数据流转图。' },
       {
-        icon: <Code size={18} />,
-        text: '代码审计与重构建议',
-        prompt: '请审查我的一段核心代码，指出潜在性能陷阱并给出优雅重构方案。'
-      },
-      {
-        icon: <Bug size={18} />,
-        text: '异常报错诊断排查',
-        prompt: '分析最近一次的异常报错堆栈，指出根本原因并提供最小修复补丁。'
-      },
-      {
-        icon: <Sparkles size={18} />,
-        text: '架构设计与契约规划',
-        prompt: '为新功能设计模块划分、接口契约与单向数据流转图。'
-      },
-      {
-        icon: <MessageSquare size={18} />,
-        text: '算法实现与复杂度优化',
+        text: '算法与复杂度优化',
         prompt: '针对特定业务逻辑设计纯函数算法，降低时空复杂度并保证测试覆盖。'
       }
     ]
@@ -86,193 +60,115 @@ function getSuggestionsForBot(bot?: BotView | null): SuggestionItem[] {
   ) {
     return [
       {
-        icon: <FileSearch size={18} />,
-        text: '关键条款与商业风险提取',
+        text: '条款与风险提取',
         prompt: '请提取当前索引合同或技术文档中的关键条款、责任边界与潜在风险点。'
       },
-      {
-        icon: <Columns2 size={18} />,
-        text: '多份文档横向差异对比',
-        prompt: '对比索引中多份 PDF 文件的核心指标、约定与条款差异。'
-      },
-      {
-        icon: <Sparkles size={18} />,
-        text: '全库深度研读摘要报告',
-        prompt: '对当前索引的全部业务与技术文档生成结构化深度研读报告。'
-      },
-      {
-        icon: <MessageSquare size={18} />,
-        text: '业务决策与可行性评估',
-        prompt: '评估当前方案的权衡利弊与潜在瓶颈，给出清晰的决策参考。'
-      }
+      { text: '多文档差异对比', prompt: '对比索引中多份 PDF 文件的核心指标、约定与条款差异。' },
+      { text: '全库深度研读', prompt: '对当前索引的全部业务与技术文档生成结构化深度研读报告。' },
+      { text: '可行性评估', prompt: '评估当前方案的权衡利弊与潜在瓶颈，给出清晰的决策参考。' }
     ]
   }
 
-  // 通用自定义智能体
   return [
-    {
-      icon: <Sparkles size={18} />,
-      text: '规划任务实施步骤',
-      prompt: `作为${bot.name}，请帮助我分步骤规划新任务的实施细节。`
-    },
-    {
-      icon: <FileSearch size={18} />,
-      text: '本地知识库查阅与分析',
-      prompt: '请查阅当前本地索引中的知识库，并回答相关专业问题。'
-    },
-    {
-      icon: <MessageSquare size={18} />,
-      text: '专业探讨与建议',
-      prompt: `结合你的专业人设，为我当前的场景提供建议。`
-    },
-    {
-      icon: <Code size={18} />,
-      text: '撰写专业产出',
-      prompt: '协助我撰写高质量的方案、文档或执行清单。'
-    }
+    { text: '规划任务步骤', prompt: `作为${bot.name}，请帮助我分步骤规划新任务的实施细节。` },
+    { text: '查阅知识库', prompt: '请查阅当前本地索引中的知识库，并回答相关专业问题。' },
+    { text: '专业探讨建议', prompt: '结合你的专业人设，为我当前的场景提供建议。' },
+    { text: '撰写方案产出', prompt: '协助我撰写高质量的方案、文档或执行清单。' }
   ]
 }
 
+const DEFAULT_BOT_DESC = '系统默认主智能体，提供全局任务编排与全能对话支持'
+
 export function WelcomeView({
   activeBot,
+  plate,
+  animated = true,
   onAction,
   onEditBot,
   composer
 }: WelcomeViewProps): React.JSX.Element {
-  const container = useRef<HTMLDivElement>(null)
+  const [mood, setMood] = useState(() => resolveCircadianMood(new Date().getHours()))
 
-  useGSAP(
-    () => {
-      const tl = gsap.timeline()
-
-      // 1. Entrance animation for the hero greeting
-      tl.fromTo(
-        '.hero-greeting',
-        {
-          opacity: 0,
-          y: 24,
-          scale: 0.96,
-          filter: 'blur(8px)'
-        },
-        {
-          opacity: 1,
-          y: 0,
-          scale: 1,
-          filter: 'blur(0px)',
-          duration: 0.8,
-          ease: 'power3.out'
-        }
-      )
-
-      // 2. Staggered entrance for the suggestion chips
-      tl.fromTo(
-        '.suggestion-chip',
-        {
-          opacity: 0,
-          y: 16
-        },
-        {
-          opacity: 1,
-          y: 0,
-          duration: 0.5,
-          stagger: 0.08,
-          ease: 'back.out(1.2)'
-        },
-        '-=0.4'
-      )
-    },
-    { scope: container, dependencies: [activeBot?.id] }
-  )
-
-  const handleMagnetic = (e: React.MouseEvent<HTMLButtonElement>): void => {
-    const el = e.currentTarget
-    const rect = el.getBoundingClientRect()
-    const x = e.clientX - rect.left - rect.width / 2
-    const y = e.clientY - rect.top - rect.height / 2
-
-    gsap.to(el, {
-      x: x * 0.1,
-      y: y * 0.1,
-      scale: 1.02,
-      duration: 0.3,
-      ease: 'power2.out'
-    })
-  }
-
-  const handleMouseLeave = (e: React.MouseEvent<HTMLButtonElement>): void => {
-    gsap.to(e.currentTarget, {
-      x: 0,
-      y: 0,
-      scale: 1,
-      duration: 0.5,
-      ease: 'elastic.out(1, 0.3)'
-    })
-  }
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      setMood(resolveCircadianMood(new Date().getHours()))
+    }, 300_000)
+    return () => window.clearInterval(timer)
+  }, [])
 
   const suggestions = getSuggestionsForBot(activeBot)
-
-  const greetingTitle = activeBot ? `你好，我是 ${activeBot.name}` : '今天想做点什么？'
-  const greetingSubtitle = activeBot
-    ? activeBot.description || activeBot.persona.slice(0, 100) || '你的专属智能体伴侣'
-    : '本地运行，文件不出这台机器。写入类操作会先请你批准。'
+  const customDesc =
+    activeBot?.description && activeBot.description !== DEFAULT_BOT_DESC
+      ? activeBot.description
+      : null
 
   return (
-    <div
-      ref={container}
-      className="relative flex min-h-0 w-full flex-1 flex-col items-center justify-center overflow-y-auto bg-background px-6 py-6 text-foreground"
-    >
-      <div className="hero-greeting mb-7 max-w-[560px] text-center">
-        <div className="mb-4 inline-flex items-center gap-2">
-          {activeBot ? (
-            <span className="grid size-[46px] place-items-center rounded-[14px] border border-border bg-secondary text-2xl">
-              {activeBot.avatar || '🤖'}
-            </span>
-          ) : (
-            <span className="grid size-[46px] place-items-center rounded-[14px] bg-foreground text-background shadow-[0_12px_28px_-12px_rgba(9,9,11,0.45)]">
-              <Sparkles size={20} strokeWidth={2} />
-            </span>
-          )}
+    <div className="relative flex min-h-0 w-full flex-1 flex-col items-center justify-center overflow-y-auto bg-background px-0 py-4 text-foreground">
+      <div className="flex w-full flex-col items-center gap-4">
+        {/* 首页唯一保留的占满左右全宽的 ASCII 动态艺术 */}
+        <div className="w-full">
+          <AsciiArtExhibit variant="hero" plate={plate} animated={animated} mood={mood} />
         </div>
-        <div className="flex items-center justify-center gap-2">
-          <h1 className="m-0 text-[28px] font-semibold leading-tight tracking-[-0.03em]">
-            {greetingTitle}
-          </h1>
-          {activeBot && onEditBot && (
-            <button
-              type="button"
-              title="修改人设"
-              onClick={() => onEditBot(activeBot)}
-              className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
-            >
-              <Edit2 size={15} />
-            </button>
-          )}
+
+        {/* 居中的问候语、输入区与快捷条目 */}
+        <div className="mx-auto flex w-full max-w-[680px] flex-col items-center gap-3.5 px-6 text-center">
+          {/* 随昼夜时辰变化的克制衬线问候语 */}
+          <div className="group flex flex-col items-center gap-1">
+            <div className="flex items-center gap-1.5">
+              <h1 className="m-0 font-serif text-[24px] font-normal leading-tight tracking-[0.08em] text-foreground">
+                {mood.greeting}
+              </h1>
+              {activeBot && onEditBot && (
+                <button
+                  type="button"
+                  title="修改人设"
+                  onClick={() => onEditBot(activeBot)}
+                  className="grid size-7 place-items-center rounded-full m3-state text-muted-foreground opacity-0 transition-opacity hover:bg-surface-high hover:text-foreground focus-visible:opacity-100 group-hover:opacity-100"
+                >
+                  <Edit2 size={13} />
+                </button>
+              )}
+            </div>
+            <p className="m-0 flex items-center gap-2 text-[12.5px] leading-relaxed tracking-[0.04em] text-muted-foreground/80">
+              <span>{customDesc ?? mood.subtitle}</span>
+              <span aria-hidden="true" className="font-mono text-[10px] text-ink-faint">
+                │
+              </span>
+              <span className="font-mono text-[10.5px] tracking-[0.12em] text-gold">
+                {mood.label}
+              </span>
+            </p>
+          </div>
+
+          {/* 内嵌输入区 */}
+          {composer !== undefined && <div className="w-full text-left">{composer}</div>}
+
+          {/* 字符编号的快捷条目：01 / 02 / 03 / 04 */}
+          <div className="flex w-full flex-wrap items-center justify-center gap-x-1 gap-y-1.5 pt-0.5">
+            {suggestions.map((item, index) => (
+              <button
+                key={item.text}
+                type="button"
+                onClick={() => onAction(item.prompt)}
+                className="group inline-flex items-center gap-2 rounded-full m3-state px-3 py-1.5 text-[12.5px] text-muted-foreground hover:bg-surface-container/70 hover:text-foreground"
+              >
+                <span
+                  aria-hidden="true"
+                  className="font-mono text-[10px] tracking-[0.08em] text-ink transition-colors group-hover:text-gold"
+                >
+                  {String(index + 1).padStart(2, '0')}
+                </span>
+                <span aria-hidden="true" className="font-mono text-[10px] text-ink-faint/70">
+                  ·
+                </span>
+                <span>{item.text}</span>
+              </button>
+            ))}
+          </div>
+
+          <AsciiRule className="w-full max-w-[420px] opacity-70" ornament="" />
         </div>
-        <p className="mx-auto mb-0 mt-1.5 max-w-[480px] text-[13.5px] leading-[1.7] text-muted-foreground">
-          {greetingSubtitle}
-        </p>
       </div>
-
-      <div className="grid w-full max-w-[760px] grid-cols-1 gap-2.5 sm:grid-cols-2">
-        {suggestions.map((item, idx) => (
-          <button
-            key={idx}
-            className="suggestion-chip flex items-start gap-2.5 rounded-[12px] border border-border bg-background p-3 text-left transition-colors duration-150 hover:border-ring/60 hover:bg-muted/40"
-            onMouseMove={handleMagnetic}
-            onMouseLeave={handleMouseLeave}
-            onClick={() => onAction(item.prompt)}
-          >
-            <span className="grid size-[27px] shrink-0 place-items-center rounded-[8px] bg-secondary text-muted-foreground">
-              {React.cloneElement(item.icon, { size: 15 })}
-            </span>
-            <span className="pt-[3px] text-[12.5px] font-medium leading-[1.4] text-foreground">
-              {item.text}
-            </span>
-          </button>
-        ))}
-      </div>
-
-      {composer !== undefined && <div className="mt-3 w-full max-w-[760px]">{composer}</div>}
     </div>
   )
 }

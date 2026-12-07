@@ -12,6 +12,8 @@
 from pathlib import Path
 from unittest.mock import MagicMock
 
+import pytest
+
 from personal_agent.context import ContextManager
 from personal_agent.conversation.loop.fault_classifier import (
     FaultLayer,
@@ -120,6 +122,34 @@ def test_react_loop_completes_with_summary():
     assert outcome.reply == "扫描完成，未发现异常"
     assert outcome.steps_used == 2
     assert outcome.tool_calls_used == 1
+
+
+def test_repeated_model_call_ids_get_distinct_host_calls_and_results():
+    batch = BatchToolCallDecision(
+        kind="batch_tool_call",
+        calls=[
+            ToolCallItem(callId="call-1", capability="filesystem_list", arguments={"path": "a"}),
+            ToolCallItem(callId="call-1", capability="filesystem_list", arguments={"path": "b"}),
+        ],
+    )
+    later = ToolCallDecision(
+        kind="tool_call", callId="call-1", capability="filesystem_list", arguments={"path": "c"},
+    )
+    loop, _, channel, context = make_loop(
+        [{"ok": True, "entry": "a"}, {"ok": False, "reason": "missing b"}, {"ok": True, "entry": "c"}],
+        [batch, later, SummaryDecision(kind="summary", reply="Done")],
+        budget=Budget(maxSteps=5, maxToolCalls=5),
+    )
+
+    outcome = loop.run("List directories", VISIBLE)
+
+    assert outcome.kind == "completed"
+    ids = [call.callId for call in channel.calls]
+    assert ids[0] == "call-1" and len(set(ids)) == 3
+    assert [obs.callId for obs in context.observations] == ids
+    assert [obs.ok for obs in context.observations] == [True, False, True]
+    assert [obs.arguments["path"] for obs in context.observations] == ["a", "b", "c"]
+    assert [event.payload["callId"] for event in outcome.events if event.type == "tool_result"] == ids
 
 
 def test_react_loop_stops_on_step_complete_when_configured():
@@ -370,7 +400,8 @@ def test_react_loop_with_sidecar_allow():
     assert cb.consecutive_rejections == 0
 
 
-def test_react_loop_with_sidecar_reject_and_self_heal():
+@pytest.mark.parametrize("batched", [False, True])
+def test_react_loop_with_sidecar_reject_and_self_heal(batched):
     """场景：Sidecar 拦截危险操作，门控自愈喂回 Observation，模型调整决策并完成。"""
     mock_classifier = MagicMock()
     mock_classifier.classify.side_effect = [
@@ -415,6 +446,11 @@ def test_react_loop_with_sidecar_reject_and_self_heal():
             facts=[],
         ),
     ]
+    if batched:
+        decisions = [
+            BatchToolCallDecision(kind="batch_tool_call", calls=decisions[:2]),
+            decisions[2],
+        ]
     channel = FakeChannel([list_result()])
     model = ScriptedModel(decisions)
     context = ContextManager(plan=())
@@ -431,9 +467,10 @@ def test_react_loop_with_sidecar_reject_and_self_heal():
     barrier.close()
 
     assert outcome.kind == "completed"
-    assert outcome.tool_calls_used == 2
+    assert outcome.tool_calls_used == (1 if batched else 2)
     # 宿主 channel 只实际被调用了 1 次（第一次被拦截未下发）
     assert len(channel.calls) == 1
+    assert channel.calls[0].callId == "call-good"
     # 上下文中记录了失败的合成 Observation
     failed_obs = context.observations[0]
     assert failed_obs.ok is False

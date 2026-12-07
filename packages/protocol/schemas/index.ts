@@ -17,5 +17,6 @@ export * from "./code-interpreter";
 export * from "./file-search";
 export * from "./skills";
 export * from "./web-search";
+export * from "./web-fetch";
 export * from "./sidecar";
 export * from "./logging"

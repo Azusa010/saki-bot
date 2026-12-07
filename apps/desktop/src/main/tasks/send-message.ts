@@ -4,6 +4,8 @@ import { ConversationRepository } from '../product-state/conversation-repository
 import { MessageRepository } from '../product-state/message-repository'
 import { buildHistory, HISTORY_BUDGET } from './history'
 import { BotRepository } from '../product-state/bot-repository'
+import { isExternalAgentId, type ExternalAgentId } from '../../shared/agent-engines'
+import type { ConversationSendInput, ConversationTurnResult } from '../../shared/ipc-contract'
 
 const TITLE_MAX_CHARS = 24
 
@@ -18,17 +20,19 @@ export type RunTaskFn = (
   profile?: ProfileDto
 ) => Promise<RunTaskIpcResult>
 
-export interface SendMessageInput {
-  conversationId: string | null
-  text: unknown
-  botId?: string | null
-}
+export type SendMessageInput = ConversationSendInput
 
 export interface SendMessageDeps {
   conversations: ConversationRepository
   messages: MessageRepository
   bots?: BotRepository
   runTask: RunTaskFn
+  isExternalEngineAvailable?: (id: ExternalAgentId) => boolean
+  runExternal?: (
+    conversationId: string,
+    engineId: ExternalAgentId,
+    text: string
+  ) => Promise<ConversationTurnResult>
   buildHistory: typeof buildHistory
   now?: () => string
   newId?: () => string
@@ -52,6 +56,20 @@ export async function sendMessage(
 
   let conversationId = input.conversationId
   let targetBotId = input.botId ?? null
+  let engineId: ExternalAgentId | undefined
+  const reject = (message: string): SendMessageIpcResult => ({
+    ok: false,
+    code: ERROR_CODE.PROTOCOL_INVALID_REQUEST,
+    message,
+    conversationId: conversationId ?? ''
+  })
+  if (
+    input.engineId !== undefined &&
+    input.engineId !== 'saki' &&
+    !isExternalAgentId(input.engineId)
+  ) {
+    return reject('未知的执行引擎')
+  }
 
   if (conversationId !== null) {
     const existing = deps.conversations.findById(conversationId)
@@ -66,14 +84,23 @@ export async function sendMessage(
     if (existing.botId) {
       targetBotId = existing.botId
     }
+    engineId = existing.engineId
+    if (input.engineId !== undefined && input.engineId !== (engineId ?? 'saki')) {
+      return reject('该会话的执行引擎已绑定，请新建对话')
+    }
+  } else if (isExternalAgentId(input.engineId)) {
+    engineId = input.engineId
+  }
+  if (engineId && (!deps.isExternalEngineAvailable?.(engineId) || !deps.runExternal)) {
+    return reject('该外部引擎尚未配置')
   }
 
   const bot = deps.bots
-    ? (targetBotId ? deps.bots.findById(targetBotId) : null) ?? deps.bots.findDefault()
+    ? ((targetBotId ? deps.bots.findById(targetBotId) : null) ?? deps.bots.findDefault())
     : null
 
   if (conversationId === null) {
-    const living = bot ? deps.conversations.findByBotId(bot.id) : null
+    const living = bot && !engineId ? deps.conversations.findByBotId(bot.id) : null
     if (living) {
       conversationId = living.id
     } else {
@@ -83,7 +110,8 @@ export async function sendMessage(
         title: titleFrom(text),
         createdAt: now,
         updatedAt: now,
-        botId: bot?.id ?? targetBotId ?? 'bot-default'
+        botId: bot?.id ?? targetBotId ?? 'bot-default',
+        ...(engineId ? { engineId } : {})
       })
     }
   }
@@ -95,8 +123,9 @@ export async function sendMessage(
       }
     : undefined
 
-  const prior = deps.messages.listByConversation(conversationId)
-  const history = deps.buildHistory(prior, HISTORY_BUDGET)
+  const history = engineId
+    ? []
+    : deps.buildHistory(deps.messages.listByConversation(conversationId), HISTORY_BUDGET)
 
   deps.messages.append({
     id: deps.newId?.() ?? crypto.randomUUID(),
@@ -107,7 +136,10 @@ export async function sendMessage(
     createdAt: now
   })
 
-  const result = await deps.runTask(text, history, profile)
+  const result =
+    engineId && deps.runExternal
+      ? await deps.runExternal(conversationId, engineId, text)
+      : await deps.runTask(text, history, profile)
 
   const stamp = deps.now?.() ?? new Date().toISOString()
   const assistantText = result.ok

@@ -93,6 +93,58 @@ describe('app.css 主题 token', () => {
       expect(lowered).not.toContain(legacy)
     }
   })
+
+  it('Material 3 圆角基准不回退到方正硬角，且 5 级 tonal surface 保持单调明度递进与可读对比度', () => {
+    const parseRem = (value: string | null): number => {
+      expect(value).not.toBeNull()
+      expect(value!.endsWith('rem')).toBe(true)
+      return parseFloat(value!)
+    }
+    expect(parseRem(tokenOf(LIGHT, 'radius'))).toBeGreaterThanOrEqual(0.75)
+    expect(parseRem(tokenOf(DARK, 'radius'))).toBeGreaterThanOrEqual(0.75)
+
+    const tonalNames = [
+      'surface-lowest',
+      'surface-low',
+      'surface-container',
+      'surface-high',
+      'surface-highest',
+      'tonal',
+      'tonal-foreground'
+    ] as const
+
+    for (const name of tonalNames) {
+      const light = tokenOf(LIGHT, name)
+      const dark = tokenOf(DARK, name)
+      expect(light, `:root 缺少 --${name}`).not.toBeNull()
+      expect(dark, `.dark 缺少 --${name}`).not.toBeNull()
+      expect(dark, `.dark 的 --${name} 与 :root 同值`).not.toBe(light)
+    }
+
+    const levels = [
+      'surface-lowest',
+      'surface-low',
+      'surface-container',
+      'surface-high',
+      'surface-highest'
+    ] as const
+    const lightLum = levels.map((name) => hexLuminance(tokenOf(LIGHT, name)!))
+    const darkLum = levels.map((name) => hexLuminance(tokenOf(DARK, name)!))
+
+    for (let i = 0; i < levels.length - 1; i++) {
+      expect(lightLum[i], `Light ${levels[i]} 应亮于 ${levels[i + 1]}`).toBeGreaterThan(
+        lightLum[i + 1]
+      )
+      expect(darkLum[i], `Dark ${levels[i]} 应暗于 ${levels[i + 1]}`).toBeLessThan(darkLum[i + 1])
+    }
+
+    expect(
+      contrastRatio(tokenOf(LIGHT, 'tonal-foreground')!, tokenOf(LIGHT, 'tonal')!)
+    ).toBeGreaterThanOrEqual(4.5)
+    expect(
+      contrastRatio(tokenOf(DARK, 'tonal-foreground')!, tokenOf(DARK, 'tonal')!)
+    ).toBeGreaterThanOrEqual(4.5)
+  })
 })
 
 function hexLuminance(hex: string): number {

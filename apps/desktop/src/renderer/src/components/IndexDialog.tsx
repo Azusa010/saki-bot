@@ -4,6 +4,8 @@ import type {
   KnowledgeMode,
   KnowledgeSearchResult
 } from '@personal-agent/protocol'
+import { ASCII_EMPTY_ART } from '@renderer/lib/ascii-micro'
+import { AsciiSpinner } from './AsciiPrimitives'
 import { Button } from './ui/button'
 import { Input } from './ui/input'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from './ui/dialog'
@@ -153,11 +155,24 @@ export function KnowledgeBody(): React.JSX.Element {
         </ul>
       )}
       <section aria-label="已入库文档" className="space-y-2">
-        <h3 className="text-sm font-medium">文档</h3>
+        <h3 className="font-mono text-xs uppercase tracking-[0.06em] text-muted-foreground">
+          :: 文档
+        </h3>
         {loading ? (
-          <p role="status">读取中…</p>
+          <p role="status" className="flex items-center font-mono text-sm text-muted-foreground">
+            <AsciiSpinner className="mr-1.5 text-gold" />
+            读取中…
+          </p>
         ) : documents.length === 0 ? (
-          <p className="text-sm text-muted-foreground">暂无文档</p>
+          <div className="rounded-2xl border border-dashed border-border/70 bg-surface-container/50 py-4 text-center">
+            <pre
+              aria-hidden="true"
+              className="m-0 mb-1.5 select-none font-mono text-[10px] leading-[1.2] text-muted-foreground/70"
+            >
+              {ASCII_EMPTY_ART.docs}
+            </pre>
+            <p className="text-sm text-muted-foreground">暂无文档</p>
+          </div>
         ) : (
           <Table>
             <TableHeader>

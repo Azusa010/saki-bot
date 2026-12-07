@@ -14,6 +14,7 @@ import { codeInterpreterPlugin } from './code-interpreter'
 import { fileSearchPlugin } from './file-search'
 import { skillReadPlugin, skillSearchPlugin } from './skills'
 import { webSearchPlugin } from './web-search'
+import { webFetchPlugin } from './web-fetch'
 import { fileReadPlugin } from './file-read'
 import { fileWritePlugin } from './file-write'
 import { fileEditPlugin } from './file-edit'
@@ -30,6 +31,7 @@ export * from './code-interpreter'
 export * from './file-search'
 export * from './skills'
 export * from './web-search'
+export * from './web-fetch'
 export * from './file-read'
 export * from './file-write'
 export * from './file-edit'
@@ -47,6 +49,7 @@ const BUILTIN_PLUGINS: readonly CapabilityPlugin[] = [
   skillSearchPlugin,
   skillReadPlugin,
   webSearchPlugin,
+  webFetchPlugin,
   filesystemCreateDirPlugin,
   filesystemMovePlugin,
   fileWritePlugin,
@@ -55,7 +58,7 @@ const BUILTIN_PLUGINS: readonly CapabilityPlugin[] = [
   notificationSendPlugin,
   terminalExecutePlugin,
   codeInterpreterPlugin,
-  vikingWriteL2Plugin,
+  vikingWriteL2Plugin
 ]
 
 const registry = new Map<string, CapabilityPlugin>()

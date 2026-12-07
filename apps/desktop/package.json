@@ -1,6 +1,6 @@
 {
   "name": "apps-desktop",
-  "productName": "PersonalAgent",
+  "productName": "saki-bot",
   "version": "1.0.0",
   "description": "An Electron application with React and TypeScript",
   "main": "./out/main/index.js",
@@ -14,9 +14,9 @@
     "typecheck:node": "tsc --noEmit -p tsconfig.node.json --composite false --skipLibCheck true",
     "typecheck:web": "tsc --noEmit -p tsconfig.web.json --composite false --skipLibCheck false",
     "typecheck": "npm run typecheck:node && npm run typecheck:web",
-    "start": "electron-vite preview",
-    "dev": "electron-vite dev",
-    "build": "npm run typecheck && electron-vite build",
+    "start": "node scripts/run-electron-vite.mjs preview",
+    "dev": "node scripts/run-electron-vite.mjs dev",
+    "build": "npm run typecheck && node scripts/run-electron-vite.mjs build",
     "build:unpack": "npm run build && electron-builder --dir",
     "build:win": "npm run build && electron-builder --win"
   },

@@ -1,6 +1,5 @@
-# productName 不在这里写：apps/desktop/package.json 的 productName 同时决定
-# Electron 运行时（app.getName() 与 userData 路径）与 electron-builder 的产物命名，
-# 两处各写一份一定会漂。
+# 产品名与可执行文件名由 package.json 的 productName 派生。
+# appId 同时用于 Windows 安装身份与通知，产品改名时必须保持稳定。
 appId: com.personalagent.app
 directories:
   buildResources: build
@@ -21,8 +20,6 @@ extraResources:
   # from 相对 apps/desktop（electron-builder 的 projectDir），回仓库根是两级。
   - from: ../../services/agent-runtime/dist/personal_agent
     to: agent-runtime
-win:
-  executableName: PersonalAgent
 # V0.1 只做 Windows（CON-003）。此前从模板继承的 mac / linux / dmg / appImage 段
 # 与自动更新 provider 都已移除：配置里写着支持而从未验证过，比没有配置更误导。
 nsis:

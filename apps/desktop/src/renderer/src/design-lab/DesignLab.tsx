@@ -1,4 +1,5 @@
 import { Fragment, useCallback, useEffect, useRef, useState } from 'react'
+import { PRODUCT_NAME } from '../../../shared/product-name'
 import {
   Activity,
   AlertTriangle,
@@ -445,7 +446,7 @@ export default function DesignLab(): React.JSX.Element {
         {/* ── 刊头 ── */}
         <header className="mb-10">
           <p className="font-mono text-[11px] tracking-[0.22em] text-[var(--mint-deep)] uppercase">
-            Personal Agent · Interactive Prototype (React + shadcn)
+            {PRODUCT_NAME} · Interactive Prototype (React + shadcn)
           </p>
           <h1 className="font-claude mt-3 text-4xl font-bold tracking-wide">
             温暖纸感 <span className="text-[var(--mint-deep)]">×</span> 薄荷青绿
@@ -500,7 +501,9 @@ export default function DesignLab(): React.JSX.Element {
               <div className="grid size-5 place-items-center rounded-md bg-gradient-to-br from-[var(--mint)] to-[var(--mint-deep)] text-white">
                 <Sparkles className="size-3" />
               </div>
-              <span className="font-claude text-[13px] font-bold tracking-wide">PersonalAgent</span>
+              <span className="font-claude text-[13px] font-bold tracking-wide">
+                {PRODUCT_NAME}
+              </span>
             </div>
             <div className="ml-auto flex select-none gap-5 text-xs text-muted-foreground/60">
               <span>—</span>

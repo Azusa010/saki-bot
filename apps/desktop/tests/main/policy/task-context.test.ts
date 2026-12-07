@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import type { PlanStep } from '../../../src/shared/domain'
 import {
   beginTask,
+  cancelActiveTask,
   currentTask,
   endTask,
   recordExecutedCall,
@@ -55,6 +56,17 @@ describe('task-context：槽位', () => {
     endTask()
 
     expect(currentTask()).toBeNull()
+  })
+
+  it('撤销任务权限后，槽位等终态清理才释放', () => {
+    const task = beginTask('task-1', '整理 PDF', PLAN)
+    cancelActiveTask()
+
+    expect(task.signal.aborted).toBe(true)
+    expect(() => beginTask('task-2', '第二个任务', PLAN)).toThrow(TaskBusyError)
+
+    endTask()
+    expect(beginTask('task-2', '第二个任务', PLAN).signal.aborted).toBe(false)
   })
 
   it('endTask 幂等：连调两次与没有任务时调都不抛', () => {

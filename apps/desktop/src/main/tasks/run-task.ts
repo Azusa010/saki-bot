@@ -37,7 +37,7 @@ import {
   type VerificationMode
 } from '../verification/verify-deliverables'
 import type { CompletionVerifier, VerificationOutcome } from '../verification/verify-task'
-import { AgentProfile } from '../settings/agent-profile'
+import { DEFAULT_AGENT_PROFILE, type AgentProfile } from '../settings/agent-profile'
 
 // reconcile.ts 也用这个字面量：任务的失败原因落成事件，UI 与诊断都读它。
 const TASK_FAILED_EVENT = 'task_failed'
@@ -149,7 +149,7 @@ export async function runTask(
   const profileDto: ProfileDto | undefined =
     currentProfile || workingMemoryPrompt
       ? {
-          name: currentProfile?.name ?? 'PersonalAgent',
+          name: currentProfile?.name ?? DEFAULT_AGENT_PROFILE.name,
           persona: combinedPersona,
           reasoningSummary: currentProfile?.reasoningSummary
         }

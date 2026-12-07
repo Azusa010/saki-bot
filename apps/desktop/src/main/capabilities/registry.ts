@@ -65,6 +65,11 @@ export const CAPABILITIES = [
     description: '使用 Tavily 搜索引擎执行实时网络搜索，返回结构化网页标题、链接、摘要及答案'
   },
   {
+    name: 'web_fetch',
+    kind: 'READ',
+    description: '按 URL 抓取公开网页正文，支持 HTML 可读性提取或原始文本模式'
+  },
+  {
     name: 'file_read',
     kind: 'READ',
     description: '读取指定文件内容，支持按起始行号与结束行号分页读取，每行自带行号前缀'
@@ -122,7 +127,7 @@ export const CAPABILITIES = [
     name: 'viking_write_l2',
     kind: 'WRITE',
     description: '写入或更新 Viking 维基条目的 L2 全文 (*.md)'
-  },
+  }
 ] as const satisfies readonly CapabilityDescriptor[]
 
 export type CapabilityName = CapabilityId

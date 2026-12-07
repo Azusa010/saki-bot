@@ -8,7 +8,10 @@
 import json
 from types import SimpleNamespace
 
+import pytest
+
 from personal_agent.conversation.model.gateway import (
+    ModelCallFailed,
     ModelContext,
     SummaryDecision,
     ToolCallDecision,
@@ -115,7 +118,8 @@ def test_chat_stream_emits_reply_deltas_as_arguments_arrive():
     assert "".join(reply_chunks) == "第一段正文，第二段。"
 
 
-def test_chat_stream_non_finish_task_tool_call_emits_no_reply():
+@pytest.mark.parametrize("complete", [True, False])
+def test_chat_stream_only_returns_completed_tool_calls(complete):
     events = [
         chat_chunk(
             SimpleNamespace(
@@ -132,6 +136,8 @@ def test_chat_stream_non_finish_task_tool_call_emits_no_reply():
             )
         ),
     ]
+    if complete:
+        events.append(chat_chunk(SimpleNamespace(), finish_reason="tool_calls"))
 
     class FakeCompletions:
         def create(self, **kwargs):
@@ -152,9 +158,13 @@ def test_chat_stream_non_finish_task_tool_call_emits_no_reply():
     )
 
     reply_chunks: list[str] = []
-    decision = model.decide(context(), on_reply=reply_chunks.append)
+    if complete:
+        decision = model.decide(context(), on_reply=reply_chunks.append)
+        assert isinstance(decision, ToolCallDecision)
+    else:
+        with pytest.raises(ModelCallFailed, match="output_truncated"):
+            model.decide(context(), on_reply=reply_chunks.append)
 
-    assert isinstance(decision, ToolCallDecision)
     assert reply_chunks == []
 
 

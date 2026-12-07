@@ -18,9 +18,11 @@ import json
 import logging
 import sys
 import time
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
+from itertools import groupby
 from types import SimpleNamespace
 from typing import Any
+from urllib.parse import urlsplit
 
 from openai import OpenAI
 from pydantic import TypeAdapter, ValidationError
@@ -41,6 +43,8 @@ from personal_agent.conversation.model.gateway import (
     ModelContext,
     ModelDecision,
     ModelUsage,
+    NativeToolTurn,
+    Observation,
     ReplanDecision,
     ReplySink,
     StepCompleteDecision,
@@ -49,10 +53,7 @@ from personal_agent.conversation.model.gateway import (
     ToolCallDecision,
     ToolCallItem,
 )
-from personal_agent.conversation.model.json_parser import (
-    parse_tool_call_arguments,
-    safe_parse_model_json,
-)
+from personal_agent.conversation.model.json_parser import safe_parse_model_json
 from personal_agent.conversation.model.reply_stream import extract_streamed_reply
 from personal_agent.conversation.model.tool_schema_generator import (
     LOCAL_TOOL_DESCRIPTIONS,
@@ -127,6 +128,11 @@ TOOL_SPECS: dict[str, str] = {
         '参数 {"query": "<查询关键词>", "maxResults": <可选返回条数，默认5>, '
         '"searchDepth": <可选"basic"|"advanced">, "includeAnswer": <可选布尔，默认false>}'
     ),
+    "web_fetch": (
+        "按 URL 抓取公开网页正文，适合阅读搜索结果中的具体链接。"
+        '参数 {"url": "<网页URL>", "maxChars": <可选最大字符数，默认32000>, '
+        '"extract": <可选"readable"|"raw">, "timeoutMs": <可选超时毫秒数，默认30000>}'
+    ),
     "file_read": (
         '读取指定文件内容，支持行号分页与行号前缀。参数 {"path": "<文件相对路径>", "startLine": <可选起始行>, "endLine": <可选结束行>}'
     ),
@@ -194,6 +200,32 @@ def build_tools(visible_capabilities: Sequence[str]) -> list[dict[str, Any]]:
     return tools
 
 
+def _tool_output(observation: Observation) -> str:
+    return json.dumps({**observation.payload, "ok": observation.ok}, ensure_ascii=False)
+
+
+def _observation_turns(
+    observations: Sequence[Observation],
+) -> Iterator[tuple[NativeToolTurn | None, list[Observation]]]:
+    for _, group in groupby(observations, key=lambda obs: id(obs._native_turn)):
+        results = list(group)
+        yield results[0]._native_turn, results
+
+
+def _native_outputs(
+    turn: NativeToolTurn, results: Sequence[Observation]
+) -> Iterator[tuple[str, str]]:
+    by_id = {obs._native_call_id: obs for obs in results}
+    for call_id in turn.call_ids:
+        observation = by_id.get(call_id)
+        output = (
+            _tool_output(observation)
+            if observation is not None
+            else '{"ok":false,"reason":"Tool result omitted from active context."}'
+        )
+        yield call_id, output
+
+
 def render_messages(context: ModelContext) -> list[dict[str, Any]]:
     """把 ModelContext 投影为标准 Chat Completions 的 [system, user, assistant, tool] 消息列表。"""
     messages: list[dict[str, Any]] = []
@@ -231,29 +263,31 @@ def render_messages(context: ModelContext) -> list[dict[str, Any]]:
         user_lines.append("")
         user_lines.append(context.progressDocument)
     messages.append({"role": "user", "content": "\n".join(user_lines)})
-    for obs in context.observations:
-        messages.append(
-            {
-                "role": "assistant",
-                "tool_calls": [
-                    {
-                        "id": obs.callId,
-                        "type": "function",
-                        "function": {
-                            "name": obs.capability,
-                            "arguments": json.dumps(obs.arguments, ensure_ascii=False),
-                        },
-                    }
-                ],
-            }
-        )
-        messages.append(
-            {
-                "role": "tool",
-                "tool_call_id": obs.callId,
-                "content": json.dumps(obs.payload, ensure_ascii=False),
-            }
-        )
+    for turn, results in _observation_turns(context.observations):
+        if turn is not None and isinstance(turn.assistant, dict):
+            messages.append(turn.assistant)
+            messages.extend(
+                {"role": "tool", "tool_call_id": call_id, "content": output}
+                for call_id, output in _native_outputs(turn, results)
+            )
+            continue
+        for obs in results:
+            messages.extend([
+                {
+                    "role": "assistant",
+                    "tool_calls": [
+                        {
+                            "id": obs.callId,
+                            "type": "function",
+                            "function": {
+                                "name": obs.capability,
+                                "arguments": json.dumps(obs.arguments, ensure_ascii=False),
+                            },
+                        }
+                    ],
+                },
+                {"role": "tool", "tool_call_id": obs.callId, "content": _tool_output(obs)},
+            ])
     if context.statusBar:
         messages.append({"role": "user", "content": context.statusBar})
 
@@ -264,6 +298,99 @@ def render_messages(context: ModelContext) -> list[dict[str, Any]]:
             messages.append({"role": "user", "content": f"{REMINDER_HEADER}{reminder}{REMINDER_FOOTER}"})
 
     return messages
+
+
+def _render_responses_input(context: ModelContext) -> str | list[dict[str, Any]]:
+    turns = list(_observation_turns(context.observations))
+    if not any(turn is not None and isinstance(turn.assistant, list) for turn, _ in turns):
+        return render_input(context)
+
+    initial_context = context.model_copy(update={"systemReminders": []})
+    items = [{"role": "user", "content": render_input(initial_context, include_observations=False)}]
+    for turn, results in turns:
+        if turn is not None and isinstance(turn.assistant, list):
+            items.extend(turn.assistant)
+            items.extend(
+                {"type": "function_call_output", "call_id": call_id, "output": output}
+                for call_id, output in _native_outputs(turn, results)
+            )
+        else:
+            items.append({
+                "role": "user",
+                "content": "已发生的工具调用：\n" + "\n".join(_render_observation(obs) for obs in results),
+            })
+    items.extend(
+        {"role": "user", "content": f"<system-reminder>{reminder}</system-reminder>"}
+        for reminder in context.systemReminders
+    )
+    return items
+
+
+def _item_field(item: Any, name: str) -> Any:
+    return item.get(name) if isinstance(item, dict) else getattr(item, name, None)
+
+
+def _reject_json_constant(value: str) -> Any:
+    raise ValueError(f"Invalid JSON constant: {value}")
+
+
+def _native_decision(
+    assistant: dict[str, Any] | list[dict[str, Any]],
+    calls: list[tuple[str, str, Any]],
+) -> ModelDecision:
+    call_ids = tuple(call_id for call_id, _, _ in calls)
+    if any(not isinstance(call_id, str) or not call_id.strip() for call_id in call_ids):
+        raise ModelCallFailed("工具调用缺少有效的 call ID")
+    if len(set(call_ids)) != len(calls):
+        raise ModelCallFailed("同一模型响应包含重复的工具 call ID")
+
+    turn = NativeToolTurn(assistant=assistant, call_ids=call_ids)
+    items: list[ToolCallItem] = []
+    for call_id, name, raw_args in calls:
+        if not isinstance(name, str) or not name.strip():
+            raise ModelCallFailed("工具调用缺少函数名")
+        error = None
+        args = {}
+        try:
+            parsed = json.loads(raw_args, parse_constant=_reject_json_constant)
+            if not isinstance(parsed, dict):
+                raise TypeError("Arguments must be a JSON object")
+            args = parsed
+        except (ValueError, TypeError):
+            error = "工具入参不是合法 JSON 对象。请检查工具参数后重新调用。"
+
+        if error is None and name in (FINISH_TASK_TOOL_NAME, "step_complete", "replan"):
+            if len(calls) > 1:
+                error = f"请等待同批工具的结果后，单独调用 {name}。"
+            else:
+                try:
+                    if name == FINISH_TASK_TOOL_NAME:
+                        reply = args.get("reply")
+                        if not isinstance(reply, str) or not reply.strip():
+                            raise ValueError("Missing reply")
+                        facts = args.get("facts", [])
+                        return SummaryDecision(
+                            kind="summary", reply=reply,
+                            facts=facts if isinstance(facts, list) else [],
+                        )
+                    if name == "step_complete":
+                        return StepCompleteDecision(kind="step_complete", result=args.get("result"))
+                    return ReplanDecision(kind="replan", reason=args.get("reason"))
+                except ValueError:
+                    error = f"{name} 缺少有效参数。请检查工具参数后重新调用。"
+
+        item = (
+            ToolCallDecision(kind="tool_call", callId=call_id, capability=name, arguments=args)
+            if len(calls) == 1
+            else ToolCallItem(callId=call_id, capability=name, arguments=args)
+        )
+        item._native_turn = turn
+        item._native_call_id = call_id
+        item._argument_error = error
+        items.append(item)
+    if isinstance(items[0], ToolCallDecision):
+        return items[0]
+    return BatchToolCallDecision(kind="batch_tool_call", calls=items)
 
 
 class LiveModel:
@@ -321,18 +448,32 @@ class LiveModel:
         on_thinking: ThinkingSink | None = None,
         on_reply: ReplySink | None = None,
     ) -> ModelDecision:
-        text_config = {
-            "format": {
-                "type": "json_schema",
-                "name": "model_decision",
-                "strict": False,
-                "schema": DECISION_SCHEMA,
-            }
-        }
         if context.systemPrompt:
             instructions = context.systemPrompt
         else:
             instructions = compose_instructions(INSTRUCTIONS, context.profile)
+        params: dict[str, Any] = {
+            "model": self._model,
+            "instructions": instructions,
+            "input": _render_responses_input(context),
+            "store": False,
+        }
+        if context.visibleCapabilities or isinstance(params["input"], list):
+            tools = build_tools(context.visibleCapabilities) if context.visibleCapabilities else [FINISH_TASK_SCHEMA]
+            params["tools"] = [{"type": "function", **tool["function"], "strict": False} for tool in tools]
+            params["instructions"] += (
+                "\n以上 JSON 决策格式仅用于文本回退。请优先通过 API 的原生工具发起调用，"
+                "收到其他工具结果后，单独调用 finish_task 提交最终回复。"
+            )
+            if urlsplit(str(getattr(client, "base_url", ""))).hostname == "api.openai.com":
+                params["include"] = ["reasoning.encrypted_content"]
+        else:
+            params["text"] = {"format": {
+                "type": "json_schema",
+                "name": "model_decision",
+                "strict": False,
+                "schema": DECISION_SCHEMA,
+            }}
         enable_reasoning = (
             context.profile.reasoningSummary
             if context.profile and context.profile.reasoningSummary is not None
@@ -346,11 +487,7 @@ class LiveModel:
         try:
             if enable_reasoning:
                 with client.responses.stream(
-                    model=self._model,
-                    instructions=instructions,
-                    input=render_input(context),
-                    text=text_config,
-                    store=False,
+                    **params,
                     reasoning={"summary": "auto"},
                 ) as stream:
                     streamed_chunks, reply_chars = self._consume_responses_events(
@@ -358,13 +495,7 @@ class LiveModel:
                     )
                     response = stream.get_final_response()
             else:
-                response = client.responses.create(
-                    model=self._model,
-                    instructions=instructions,
-                    input=render_input(context),
-                    text=text_config,
-                    store=False,
-                )
+                response = client.responses.create(**params)
                 streamed_chunks = 0
                 reply_chars = 0
         except ModelCallFailed:
@@ -496,8 +627,9 @@ class LiveModel:
         thinking_chunks = 0
         reply_chars = 0
         accumulated_content = []
+        accumulated_reasoning = []
         accumulated_tool_calls: dict[int, dict[str, str]] = {}
-        finish_reason = "stop"
+        finish_reason = None
         for chunk in stream:
             choices = getattr(chunk, "choices", [])
             if not choices:
@@ -513,6 +645,8 @@ class LiveModel:
                 or getattr(delta, "reasoning", None)
                 or getattr(delta, "reasoning_summary_text", None)
             )
+            if getattr(delta, "reasoning_content", None) is not None:
+                accumulated_reasoning.append(delta.reasoning_content)
             if reasoning_delta and on_thinking is not None:
                 on_thinking(reasoning_delta)
                 thinking_chunks += 1
@@ -525,10 +659,12 @@ class LiveModel:
                     idx = getattr(tc, "index", 0)
                     if idx not in accumulated_tool_calls:
                         accumulated_tool_calls[idx] = {
-                            "id": getattr(tc, "id", None) or f"call-{idx + 1}",
+                            "id": "",
                             "name": "",
                             "arguments": "",
                         }
+                    if getattr(tc, "id", None):
+                        accumulated_tool_calls[idx]["id"] = tc.id
                     func = getattr(tc, "function", None)
                     if func:
                         if getattr(func, "name", None):
@@ -546,6 +682,8 @@ class LiveModel:
                                     reply_chars,
                                     on_reply,
                                 )
+        if accumulated_tool_calls and finish_reason is None:
+            raise ModelCallFailed("output_truncated: Chat Completions 工具调用流未收到完成状态")
         tool_calls_list = []
         for idx in sorted(accumulated_tool_calls.keys()):
             tc_data = accumulated_tool_calls[idx]
@@ -562,6 +700,7 @@ class LiveModel:
         complete_message = SimpleNamespace(
             role="assistant",
             content="".join(accumulated_content) if accumulated_content else None,
+            reasoning_content="".join(accumulated_reasoning) if accumulated_reasoning else None,
             tool_calls=tool_calls_list if tool_calls_list else None,
         )
         final_completion = SimpleNamespace(
@@ -679,6 +818,26 @@ class LiveModel:
         self, response: Any, context: ModelContext | None = None
     ) -> ModelDecision:
         """从 Responses API response 中解析并验证 ModelDecision。"""
+        status = _item_field(response, "status")
+        if status == "incomplete":
+            reason = _item_field(_item_field(response, "incomplete_details"), "reason")
+            if reason == "max_output_tokens":
+                raise ModelCallFailed("output_truncated: Responses API 达到输出 token 上限")
+            raise ModelCallFailed(f"Responses API 输出未完成: {reason or '未知原因'}")
+        if status in ("failed", "cancelled"):
+            raise ModelCallFailed(f"Responses API 未完成请求: {status}")
+        output = _item_field(response, "output") or []
+        calls = [
+            (_item_field(item, "call_id"), _item_field(item, "name"), _item_field(item, "arguments"))
+            for item in output if _item_field(item, "type") == "function_call"
+        ]
+        if calls:
+            assistant = [
+                item if isinstance(item, dict) else item.model_dump(mode="json", exclude_none=True)
+                for item in output
+                if _item_field(item, "type") in ("reasoning", "message", "function_call")
+            ]
+            return _native_decision(assistant, calls)
         text = (
             response.get("output_text")
             if isinstance(response, dict)
@@ -740,68 +899,39 @@ class LiveModel:
             choices = getattr(response, "choices", None)
         if not choices or not isinstance(choices, list):
             raise ModelCallFailed("模型响应中缺少 choices 列表")
-        message = getattr(choices[0], "message", None)
+        finish_reason = _item_field(choices[0], "finish_reason")
+        if finish_reason == "length":
+            raise ModelCallFailed("output_truncated: Chat Completions 达到输出 token 上限")
+        if finish_reason == "content_filter":
+            raise ModelCallFailed("Chat Completions 输出被内容过滤")
+        message = _item_field(choices[0], "message")
         if message is None:
             raise ModelCallFailed("模型响应 choices[0] 中缺少 message")
 
-        tool_calls = getattr(message, "tool_calls", None)
-        if tool_calls and len(tool_calls) > 0:
-            if len(tool_calls) == 1:
-                tc = tool_calls[0]
-                func = getattr(tc, "function", None)
-                func_name = getattr(func, "name", "")
-                func_args_raw = getattr(func, "arguments", {})
-                args = parse_tool_call_arguments(func_args_raw)
-                if func_name == FINISH_TASK_TOOL_NAME:
-                    reply = args.get("reply")
-                    if not isinstance(reply, str) or not reply.strip():
-                        raise ModelCallFailed("finish_task 调用的 reply 字段不能为空")
-                    facts = args.get("facts", [])
-                    if not isinstance(facts, list):
-                        facts = []
-                    return SummaryDecision(
-                        kind="summary",
-                        reply=reply,
-                        facts=facts,
-                    )
-                elif func_name == "step_complete":
-                    return StepCompleteDecision(
-                        kind="step_complete",
-                        result=args.get("result", ""),
-                    )
-                elif func_name == "replan":
-                    return ReplanDecision(
-                        kind="replan",
-                        reason=args.get("reason", ""),
-                    )
+        content = _item_field(message, "content")
+        tool_calls = _item_field(message, "tool_calls")
+        if tool_calls:
+            calls = []
+            replay_calls = []
+            for call in tool_calls:
+                function = _item_field(call, "function")
+                call_id = _item_field(call, "id")
+                name = _item_field(function, "name")
+                arguments = _item_field(function, "arguments")
+                calls.append((call_id, name, arguments))
+                replay_calls.append({
+                    "id": call_id,
+                    "type": "function",
+                    "function": {"name": name, "arguments": arguments or ""},
+                })
+            assistant = {"role": "assistant", "content": content, "tool_calls": replay_calls}
+            reasoning = _item_field(message, "reasoning_content")
+            if isinstance(reasoning, str):
+                assistant["reasoning_content"] = reasoning
+            return _native_decision(assistant, calls)
 
-                call_id = getattr(tc, "id", None) or "call-1"
-                return ToolCallDecision(
-                    kind="tool_call",
-                    callId=call_id,
-                    capability=func_name,
-                    arguments=args,
-                )
-            else:
-                items: list[ToolCallItem] = []
-                for tc in tool_calls:
-                    func = getattr(tc, "function", None)
-                    func_name = getattr(func, "name", "")
-                    func_args_raw = getattr(func, "arguments", {})
-                    args = parse_tool_call_arguments(func_args_raw)
-                    call_id = getattr(tc, "id", None) or f"call-{len(items) + 1}"
-                    items.append(
-                        ToolCallItem(
-                            callId=call_id,
-                            capability=func_name,
-                            arguments=args,
-                        )
-                    )
-                return BatchToolCallDecision(
-                    kind="batch_tool_call",
-                    calls=items,
-                )
-        content = getattr(message, "content", None)
+        if not isinstance(content, str) or not content.strip():
+            raise ModelCallFailed("模型没有给出文本输出或工具调用")
         if isinstance(content, str) and content.strip():
             text = content.strip()
             # 将 JSON 解包为 ModelDecision
@@ -833,7 +963,15 @@ class LiveModel:
         )
 
 
-def render_input(context: ModelContext) -> str:
+def _render_observation(observation: Observation) -> str:
+    payload = json.dumps(observation.payload, ensure_ascii=False)
+    return (
+        f"- {observation.capability} ok={observation.ok} "
+        f"callId={observation.callId} 结果={payload}"
+    )
+
+
+def render_input(context: ModelContext, *, include_observations: bool = True) -> str:
     """向后兼容：保留对旧版单段 Prompt 渲染的支持。"""
     lines: list[str] = []
     if context.history:
@@ -868,17 +1006,15 @@ def render_input(context: ModelContext) -> str:
             lines.append(f"- {c}: {TOOL_SPECS[c]}")
         lines.append(f"{LOCAL_TOOL_DESCRIPTIONS}")
         lines.append("</available_capabilities>")
-    lines.extend(["", "已发生的工具调用："])
-    if not context.observations:
-        lines.append("（还没有调用过任何工具）")
-    for observation in context.observations:
-        payload = json.dumps(observation.payload, ensure_ascii=False)
-        lines.append(
-            f"- {observation.capability} ok={observation.ok} "
-            f"callId={observation.callId} 结果={payload}"
-        )
+    if include_observations:
+        lines.extend(["", "已发生的工具调用："])
+        if not context.observations:
+            lines.append("（还没有调用过任何工具）")
+        lines.extend(_render_observation(obs) for obs in context.observations)
     if context.statusBar:
         lines.extend(["", context.statusBar])
+    for reminder in context.systemReminders:
+        lines.extend(["", f"<system-reminder>{reminder}</system-reminder>"])
     return "\n".join(lines)
 
 

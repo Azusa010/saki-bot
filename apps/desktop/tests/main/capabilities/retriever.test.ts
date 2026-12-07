@@ -21,7 +21,8 @@ describe('RuleBasedToolRetriever', () => {
       'viking_read_l2',
       'skill_search',
       'skill_read',
-      'web_search'
+      'web_search',
+      'web_fetch'
     ])
     expect(visible.every((c) => c.kind === 'READ')).toBe(true)
     // 所有 WRITE 一个都看不见
@@ -109,6 +110,7 @@ describe('RuleBasedToolRetriever', () => {
       'skill_search',
       'skill_read',
       'web_search',
+      'web_fetch',
       'file_read'
     ])
   })
@@ -123,7 +125,7 @@ describe('RuleBasedToolRetriever', () => {
     // 只取不调用 —— 调了就真的扩权了，测试意图反过来。
     expect(typeof pushFn).toBe('function')
 
-    expect(scope.capabilities).toHaveLength(12)
+    expect(scope.capabilities).toHaveLength(13)
     expect(retriever.authorize(scope, 'filesystem_move').allowed).toBe(false)
   })
 })

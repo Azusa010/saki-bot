@@ -24,6 +24,7 @@ export interface AuthorizedCall {
   readonly capability: CapabilityDescriptor
   readonly bound: BoundArgs
   readonly taskId: string
+  readonly taskSignal?: AbortSignal
 }
 
 export type PolicyDecision =
@@ -42,6 +43,7 @@ export interface PermissionGate {
     toolCallId: string
     capability: string
     bound: BoundArgs
+    signal?: AbortSignal
   }): Promise<PermissionGateOutcome>
   /** 六步验证。按 (taskId, toolCallId) 定位那条权限：callId 只在任务内有意义，
    *  只按它查会命中别的任务那条。 */
@@ -96,14 +98,16 @@ export function createExecutionPolicy(deps: ExecutionPolicyDeps): ExecutionPolic
       }
 
       // ③ 有当前任务 ④ 对齐计划。只对 agent：UI 没有计划可比。
+      let taskSignal: AbortSignal | undefined
       if (deps.origin.kind === 'agent') {
         const task = currentTask()
-        if (task === null) {
+        if (task === null || task.taskId !== deps.scope.taskId || task.signal.aborted) {
           return deny(
             ERROR_CODE.NO_ACTIVE_TASK,
             `没有进行中的任务，无法核对 ${params.capability} 是否在计划里`
           )
         }
+        taskSignal = task.signal
         const aligned = checkAlignment(task.plan, task.executedCalls, params.capability)
         if (!aligned.aligned) {
           return deny(ERROR_CODE.ACTION_NOT_ALIGNED, aligned.reason)
@@ -112,6 +116,9 @@ export function createExecutionPolicy(deps: ExecutionPolicyDeps): ExecutionPolic
 
       // ⑥ 参数契约 ⑦ 路径规范化与 root guard。
       const bound = await bindArguments(params.capability, params.arguments)
+      if (taskSignal?.aborted) {
+        return deny(ERROR_CODE.NO_ACTIVE_TASK, `任务已结束，取消 ${params.capability}`)
+      }
       if (!bound.ok) {
         return deny(bound.code, bound.reason)
       }
@@ -123,9 +130,12 @@ export function createExecutionPolicy(deps: ExecutionPolicyDeps): ExecutionPolic
         if (gate === undefined) {
           return deny(ERROR_CODE.PERMISSION_REQUIRED, risk.reason)
         }
-        const outcome = await waitForPermission(deps, params, bound.bound)
+        const outcome = await waitForPermission(deps, params, bound.bound, taskSignal)
         if (!outcome.approved) {
           return deny(outcome.code, outcome.reason)
+        }
+        if (taskSignal?.aborted) {
+          return deny(ERROR_CODE.NO_ACTIVE_TASK, `任务已结束，取消 ${params.capability}`)
         }
 
         const recheck = await gate.verify({
@@ -139,6 +149,9 @@ export function createExecutionPolicy(deps: ExecutionPolicyDeps): ExecutionPolic
       }
 
       // ⑧ 放行。计数必须在所有拒绝之后：被拒的调用不占序号
+      if (taskSignal?.aborted) {
+        return deny(ERROR_CODE.NO_ACTIVE_TASK, `任务已结束，取消 ${params.capability}`)
+      }
       if (deps.origin.kind === 'agent') {
         recordExecutedCall()
       }
@@ -149,19 +162,21 @@ export function createExecutionPolicy(deps: ExecutionPolicyDeps): ExecutionPolic
           callId: params.callId,
           capability: auth.capability,
           bound: bound.bound,
-          taskId: deps.scope.taskId
+          taskId: deps.scope.taskId,
+          ...(taskSignal === undefined ? {} : { taskSignal })
         }
       }
     }
   }
 }
 
-/** 把任务标成等待批准、挂起、然后无论结论如何都推回 running。
+/** 把任务标成等待批准，仍有效时才恢复 running。
  */
 async function waitForPermission(
   deps: ExecutionPolicyDeps,
   params: HostExecuteToolParams,
-  bound: BoundArgs
+  bound: BoundArgs,
+  signal?: AbortSignal
 ): Promise<PermissionGateOutcome> {
   const gate = deps.permissions
   if (gate === undefined) {
@@ -181,11 +196,11 @@ async function waitForPermission(
       taskId,
       toolCallId: params.callId,
       capability: params.capability,
-      bound
+      bound,
+      ...(signal === undefined ? {} : { signal })
     })
   } finally {
-    // 批准、拒绝、过期三种结论都要推回 running，所以放 finally。
-    if (trackState) {
+    if (trackState && !signal?.aborted) {
       try {
         deps.tasks?.updateStatus(taskId, 'running', stamp())
       } catch (e) {

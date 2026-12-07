@@ -88,6 +88,13 @@ import { getConversation } from './tasks/get-conversation'
 import { buildHistory } from './tasks/history'
 import { sendMessage, SendMessageInput } from './tasks/send-message'
 import { onAgentStream } from './runtime/stream-fanout'
+import {
+  createExternalAgentSettings,
+  EXTERNAL_AGENT_SETTINGS_FILE,
+  type ExternalAgentLaunch
+} from './settings/external-agent-settings'
+import type { ExternalAgentId } from '../shared/agent-engines'
+import { cancelExternalTurn, runExternalTurn, waitForExternalTurn } from './tasks/run-external-turn'
 import { AGENT_PROFILE_FILE_NAME, createAgentProfileStore } from './settings/agent-profile'
 import { getAgentProfileView, setAgentProfile } from './settings/agent-profile-ipc'
 import {
@@ -124,6 +131,9 @@ import { installCrashGuard } from './observability/crash-guard'
 import { installAppLogger } from './observability/app-logger'
 import { createNodeLogStore, nodeFileSystem } from './observability/node-fs'
 import { resolveLogDir } from './observability/log-paths'
+import { configureUserDataPath } from './settings/user-data'
+
+configureUserDataPath(app)
 
 const PRELOAD_PATH = join(__dirname, '../preload/index.js')
 
@@ -320,6 +330,9 @@ app.whenReady().then(() => {
   const agentProfileStore = createAgentProfileStore({
     filePath: join(app.getPath('userData'), AGENT_PROFILE_FILE_NAME)
   })
+  const agentSettings = createExternalAgentSettings(
+    join(app.getPath('userData'), EXTERNAL_AGENT_SETTINGS_FILE)
+  )
 
   // 工作区选择：启动时读 workspace.json（缺失则落 ~/.saki-bot 家目录），
   // 并写进本进程 env——resolveRoot 每次调用都实时读它，Python 由 spawn 继承。
@@ -656,9 +669,16 @@ app.whenReady().then(() => {
       const conversations: ConversationSummary[] = rows.map((c) => ({
         id: c.id,
         title: c.title,
-        updatedAt: c.updatedAt
+        updatedAt: c.updatedAt,
+        ...(c.engineId ? { engineId: c.engineId } : {})
       }))
-      return { ok: true, conversations }
+      const engines = agentSettings.active()
+      return {
+        ok: true,
+        conversations,
+        externalEngines: engines.ids,
+        externalEngineLabels: engines.labels
+      }
     } catch (err) {
       return {
         ok: false,
@@ -704,13 +724,24 @@ app.whenReady().then(() => {
           conversationId: ''
         }
       }
+      let selectedLaunch: ExternalAgentLaunch | undefined
       return sendMessage(input as SendMessageInput, {
         conversations: new SqliteConversationRepository(store),
         messages: new SqliteMessageRepository(store),
         buildHistory,
-        runTask: (goal, history) => runTask(goal, runTaskDeps(store), history)
+        runTask: (goal, history) => runTask(goal, runTaskDeps(store), history),
+        isExternalEngineAvailable: (id: ExternalAgentId) => {
+          selectedLaunch = agentSettings.launch(id)
+          return selectedLaunch !== undefined
+        },
+        runExternal: (conversationId, engineId, text) =>
+          runExternalTurn(store, conversationId, engineId, text, selectedLaunch)
       })
     }
+  )
+
+  ipcMain.handle('personal-agent:cancel-external-turn', (_e, taskId: unknown) =>
+    cancelExternalTurn(taskId)
   )
 
   ipcMain.handle(
@@ -848,6 +879,53 @@ app.whenReady().then(() => {
   ipcMain.handle(AGENT_PROFILE_SET_CHANNEL, (_e, input: unknown): Promise<SetAgentProfileResult> =>
     setAgentProfile(input, { store: agentProfileStore })
   )
+
+  ipcMain.handle('personal-agent:external-agents-get', () => agentSettings.get())
+  ipcMain.handle('personal-agent:external-agent-clear', (_e, id: unknown) =>
+    agentSettings.clear(id)
+  )
+  function pickAgentExecutable(owner: BrowserWindow | null) {
+    return async (name: string, defaultPath?: string): Promise<string | undefined> => {
+      if (!owner) return undefined
+      const options: Electron.OpenDialogOptions = {
+        title: `选择 ${name} 启动文件`,
+        defaultPath,
+        properties: ['openFile']
+      }
+      if (process.platform === 'win32') {
+        options.filters = [
+          {
+            name: '启动文件',
+            extensions: ['exe', 'js', 'mjs', 'cjs']
+          }
+        ]
+      }
+      const selected = await dialog.showOpenDialog(owner, options)
+      return selected.canceled ? undefined : selected.filePaths[0]
+    }
+  }
+  function confirmAgentLaunch(owner: BrowserWindow | null) {
+    return async (name: string, launch: ExternalAgentLaunch): Promise<boolean> => {
+      if (!owner) return false
+      const answer = await dialog.showMessageBox(owner, {
+        type: 'question',
+        message: `保存 ${name} 的启动命令？`,
+        detail: JSON.stringify(launch, null, 2),
+        buttons: ['取消', '保存'],
+        defaultId: 0,
+        cancelId: 0
+      })
+      return answer.response === 1
+    }
+  }
+  ipcMain.handle('personal-agent:external-agent-choose', (event, id: unknown) => {
+    const owner = BrowserWindow.fromWebContents(event.sender)
+    return agentSettings.choose(id, pickAgentExecutable(owner), confirmAgentLaunch(owner))
+  })
+  ipcMain.handle('personal-agent:external-agent-add', (event, input: unknown) => {
+    const owner = BrowserWindow.fromWebContents(event.sender)
+    return agentSettings.add(input, pickAgentExecutable(owner), confirmAgentLaunch(owner))
+  })
 
   ipcMain.handle(APPEARANCE_GET_CHANNEL, (): GetAppearanceResult => getAppearanceView(themeDeps))
   ipcMain.handle(APPEARANCE_SET_CHANNEL, (_e, input: unknown): SetAppearanceResult =>
@@ -1033,6 +1111,7 @@ app.on('before-quit', (event) => {
   isQuitting = true
   reminderTimer?.dispose()
   void stopRuntime()
+    .finally(waitForExternalTurn)
     .finally(() => permissionBroker?.dispose())
     .finally(() => closeDb())
     .finally(() => closeStore())

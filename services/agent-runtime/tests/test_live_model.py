@@ -11,9 +11,12 @@ from __future__ import annotations
 
 import json
 from typing import Any, get_args
+from unittest.mock import Mock
 
 import pytest
 
+from personal_agent.context import ContextManager
+from personal_agent.engine import Budget
 from personal_agent.live_model import (
     DECISION_SCHEMA,
     FINISH_TASK_SCHEMA,
@@ -37,7 +40,14 @@ from personal_agent.model_gateway import (
     SummaryDecision,
     ToolCallDecision,
 )
-from personal_agent.protocol.models import CapabilityId, PlanStepDto, ProfileDto, Turn
+from personal_agent.protocol.models import (
+    CapabilityId,
+    HostExecuteToolResult,
+    PlanStepDto,
+    ProfileDto,
+    Turn,
+)
+from personal_agent.react_loop import ReActLoop
 
 VISIBLE = ["filesystem_list", "read_document"]
 
@@ -386,7 +396,7 @@ def test_instructions_no_longer_hardcode_the_golden_path():
     assert "code_interpreter" in INSTRUCTIONS
 
 
-def test_decide_responses_sends_the_contract_schema_and_returns_a_tool_call():
+def test_decide_responses_declares_tools_and_accepts_legacy_json_decision():
     client = FakeClient([FakeResponse(tool_call_json(), FakeUsage(11, 3))])
     model = LiveModel(model="gpt-test", client=client)
 
@@ -398,8 +408,10 @@ def test_decide_responses_sends_the_contract_schema_and_returns_a_tool_call():
     assert len(client.responses.requests) == 1
     request = client.responses.requests[0]
     assert request["model"] == "gpt-test"
-    assert request["text"]["format"]["type"] == "json_schema"
-    assert request["text"]["format"]["name"] == "model_decision"
+    assert "text" not in request
+    registered = {tool["name"]: tool for tool in request["tools"]}
+    assert registered["filesystem_list"]["parameters"] == TOOL_SCHEMAS["filesystem_list"]["function"]["parameters"]
+    assert registered[FINISH_TASK_TOOL_NAME]["type"] == "function"
 
 
 def test_decide_chat_completions_sends_tools_and_returns_a_tool_call():
@@ -683,7 +695,7 @@ def test_chat_completions_keeps_code_example_as_summary_when_direct_reply():
     assert decision.reply == raw_text
 
 
-def test_chat_completions_bad_arguments_json_is_a_model_call_failure():
+def test_chat_completions_bad_arguments_json_becomes_an_actionable_tool_error():
     tc = FakeToolCall(id="c-1", name="filesystem_list", arguments="{not_json")
     resp = FakeChatCompletion(FakeMessage(tool_calls=[tc]))
     model = LiveModel(
@@ -692,10 +704,62 @@ def test_chat_completions_bad_arguments_json_is_a_model_call_failure():
         api_protocol="chat_completions",
     )
 
-    with pytest.raises(ModelCallFailed) as e:
-        model.decide(context_with())
+    decision = model.decide(context_with())
 
-    assert "不是合法 JSON" in e.value.reason
+    assert isinstance(decision, ToolCallDecision)
+    obs = decision.invalid_arguments_observation()
+    assert obs is not None and not obs.ok
+    assert obs.callId == "c-1"
+    assert obs.payload["code"] == "INVALID_ARGUMENT"
+    assert "不是合法 JSON" in obs.payload["reason"]
+
+
+@pytest.mark.parametrize("protocol", ["responses", "chat_completions"])
+def test_native_tool_results_resume_the_same_model_turn(protocol):
+    def responses_call(call_id, name, arguments):
+        return {"type": "function_call", "id": f"item_{call_id}", "call_id": call_id,
+                "name": name, "arguments": arguments, "status": "completed"}
+
+    calls = [
+        ("bad", "file_write", '{"path":"a.txt","content":"partial'),
+        ("good", "filesystem_list", '{"rootId":"workspace"}'),
+        ("early_finish", "finish_task", '{"reply":"Too early"}'),
+    ]
+    finish = ("finish", "finish_task", '{"reply":"Done"}')
+    reasoning = {"type": "reasoning", "id": "rs_1", "summary": [],
+                 "content": [{"type": "reasoning_text", "text": "Check files first"}]}
+    if protocol == "responses":
+        first = {"status": "completed", "output": [reasoning, *(responses_call(*c) for c in calls)]}
+        last = {"status": "completed", "output": [responses_call(*finish)]}
+    else:
+        message = FakeMessage(tool_calls=[FakeToolCall(*c) for c in calls])
+        message.reasoning_content = "Check files first"
+        first = FakeChatCompletion(message)
+        last = FakeChatCompletion(FakeMessage(tool_calls=[FakeToolCall(*finish)]))
+    client = FakeClient([first, last])
+    channel = Mock()
+    channel.call_host.return_value = HostExecuteToolResult.model_validate({"ok": True, "entries": []})
+    model = LiveModel(model="provider-test", client=client, api_protocol=protocol)
+    loop = ReActLoop(model=model, channel=channel, context=ContextManager(), budget=Budget())
+
+    result = loop.run("Check workspace", ["file_write", "filesystem_list"])
+
+    assert result.kind == "completed" and result.reply == "Done"
+    assert channel.call_host.call_count == 1
+    assert channel.call_host.call_args.args[0].capability == "filesystem_list"
+    if protocol == "responses":
+        history = client.responses.requests[1]["input"]
+        assert history[1:5] == first["output"]
+        results = [(item["call_id"], json.loads(item["output"])) for item in history[5:]]
+    else:
+        history = client.chat.completions.requests[1]["messages"]
+        assert history[2]["reasoning_content"] == "Check files first"
+        assert [call["id"] for call in history[2]["tool_calls"]] == ["bad", "good", "early_finish"]
+        results = [(item["tool_call_id"], json.loads(item["content"])) for item in history[3:] if item["role"] == "tool"]
+    assert [call_id for call_id, _ in results] == ["bad", "good", "early_finish"]
+    assert results[0][1]["code"] == "INVALID_ARGUMENT"
+    assert results[1][1] == {"ok": True, "entries": []}
+    assert results[2][1]["ok"] is False and "单独调用" in results[2][1]["reason"]
 
 
 def test_client_errors_are_wrapped_as_model_call_failure():
@@ -895,7 +959,7 @@ def test_decide_uses_composed_instructions_when_profile_present():
 
     request = client.responses.requests[0]
     expected_instructions = compose_instructions(INSTRUCTIONS, profile)
-    assert request["instructions"] == expected_instructions
+    assert request["instructions"].startswith(expected_instructions + "\n")
     assert "友好热情、简明扼要" in request["instructions"]
 
 
