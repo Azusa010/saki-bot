@@ -1,0 +1,95 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Electron / Vite build output
+out/
+dist/
+release/
+dist-electron/
+
+# TypeScript build cache
+*.tsbuildinfo
+
+# Python runtime
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+.pytest_cache/
+.pytest_tmp/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Local databases and runtime state
+*.db
+*.db-journal
+*.sqlite
+*.sqlite3
+*.sqlite-shm
+*.sqlite-wal
+runtime-data/
+
+# Logs
+*.log
+logs/
+npm-debug.log*
+pnpm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Local UI preview scratch (browser profiles, caches, screenshots)
+scratch/ui-preview/
+
+# Temporary files
+tmp/
+temp/
+*.tmp
+*.swp
+*.swo
+
+# IDEs
+.idea/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+!.vscode/launch.json
+!.vscode/tasks.json
+
+# Operating system files
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Test and coverage output
+coverage/
+playwright-report/
+test-results/
+
+# Live Eval 跑出来的报告（tests/evals/cases.json 是清单，要入库；报告是产物）
+tests/evals/reports/
+
+# Failed initialization backups
+_failed/
+
+**.pdf
+
+# Architecture guide, maintained locally
+architecture-personal-agent-v*.md
+
+# Qoder IDE 自建目录（repowiki 已迁至 .repowiki 并纳入版本管理）
+.qoder
+
+docs/DEVELOPMENT.md
+docs/adr/0001-file-boundaries-deviations.md
+.zcode/plans

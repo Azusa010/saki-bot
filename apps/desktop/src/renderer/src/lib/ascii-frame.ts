@@ -145,7 +145,11 @@ export function frameLines(lines: readonly string[], options: FrameOptions = {})
 
   const contentWidth = lines.reduce((max, line) => Math.max(max, displayWidth(line)), 0)
   const titleBlock = title === '' ? '' : ` ${ornament}${ornament === '' ? '' : ' '}${title} `
-  const inner = Math.max(contentWidth + padX * 2, Math.floor(options.minWidth ?? 0), displayWidth(titleBlock) + 2)
+  const inner = Math.max(
+    contentWidth + padX * 2,
+    Math.floor(options.minWidth ?? 0),
+    displayWidth(titleBlock) + 2
+  )
 
   const pad = ' '.repeat(padX)
   const body = lines.map((line) => `${g.v}${pad}${padEndWidth(line, inner - padX * 2)}${pad}${g.v}`)
@@ -210,8 +214,7 @@ export function ruleLine(label: string, options: RuleOptions): string {
   }
 
   const fill = width - blockWidth
-  const left =
-    align === 'left' ? 0 : align === 'right' ? fill : Math.floor(fill / 2)
+  const left = align === 'left' ? 0 : align === 'right' ? fill : Math.floor(fill / 2)
   const right = fill - left
   return `${g.h.repeat(left)}${block}${g.h.repeat(right)}`
 }
@@ -248,7 +251,11 @@ export function tickRuler(width: number, every = 4, style: BoxStyle = 'light'): 
  * ancestorsLast[i] 表示第 i 级祖先是否已是末项（末项之下不再画竖线）。
  * depth=0 返回空串；depth=1 返回 `├─ ` 或 `└─ `。
  */
-export function treePrefix(depth: number, isLast: boolean, ancestorsLast: readonly boolean[] = []): string {
+export function treePrefix(
+  depth: number,
+  isLast: boolean,
+  ancestorsLast: readonly boolean[] = []
+): string {
   const d = Math.max(0, Math.floor(depth))
   if (d === 0) return ''
   let out = ''
@@ -286,7 +293,8 @@ export function fineMeter(value: number, max: number, width = 12): string {
   const rest = exact - full
   const eighths = Math.floor(rest * 8)
   // 不足八分之一格就不画余量块：否则 0 进度也会露出一根「▏」
-  const partial = full < w && eighths >= 1 ? FINE_BLOCKS[Math.min(FINE_BLOCKS.length - 1, eighths - 1)] : ''
+  const partial =
+    full < w && eighths >= 1 ? FINE_BLOCKS[Math.min(FINE_BLOCKS.length - 1, eighths - 1)] : ''
   const used = full + (partial === '' ? 0 : 1)
   return '█'.repeat(full) + partial + '·'.repeat(Math.max(0, w - used))
 }
@@ -324,7 +332,9 @@ export function sparkline(values: readonly number[], width?: number): string {
   const body = buckets
     .map((v) => {
       const ratio = span === 0 ? 0.5 : (v - min) / span
-      return SPARK_LEVELS[Math.min(SPARK_LEVELS.length - 1, Math.floor(ratio * SPARK_LEVELS.length))]
+      return SPARK_LEVELS[
+        Math.min(SPARK_LEVELS.length - 1, Math.floor(ratio * SPARK_LEVELS.length))
+      ]
     })
     .join('')
   return ' '.repeat(Math.max(0, w - body.length)) + body
