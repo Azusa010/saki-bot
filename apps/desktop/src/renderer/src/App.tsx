@@ -121,16 +121,6 @@ function App(): React.JSX.Element {
     }
   }, [])
 
-  // 初始挂载时自动附着到默认智能体伴侣的常驻会话
-  const initialBotAttached = useRef(false)
-  useEffect(() => {
-    if (!initialBotAttached.current && activeBot?.conversationId) {
-      initialBotAttached.current = true
-      setSelectedConversationId(activeBot.conversationId)
-      void loadConversation(activeBot.conversationId)
-    }
-  }, [activeBot?.conversationId, loadConversation])
-
   const loadIndexedCount = useCallback(async (): Promise<void> => {
     try {
       const result = await window.personalAgent.knowledgeList()
