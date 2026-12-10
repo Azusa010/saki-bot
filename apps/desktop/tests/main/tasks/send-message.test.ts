@@ -218,4 +218,16 @@ describe('sendMessage 编排（TASK-032）', () => {
     }
     expect(deps.conversations.list()).toHaveLength(initialCount)
   })
+
+  it('向已归档会话发送消息时自动取消归档', async () => {
+    const deps = makeDeps(async () => completed())
+    seedOneTurn(deps)
+    deps.conversations.setArchived('c-1', '2026-09-17T09:30:00.000Z')
+    expect(deps.conversations.findById('c-1')?.archivedAt).toBe('2026-09-17T09:30:00.000Z')
+
+    const result = await sendMessage({ conversationId: 'c-1', text: '继续聊聊' }, deps)
+
+    expect(result.ok).toBe(true)
+    expect(deps.conversations.findById('c-1')?.archivedAt).toBeUndefined()
+  })
 })

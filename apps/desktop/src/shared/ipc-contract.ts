@@ -1,6 +1,7 @@
 import type {
   AgentStreamParams,
   ERROR_CODE,
+  KnowledgeMode,
   PdfEntry,
   ResetCircuitBreakerResult,
   RunTaskResult,
@@ -224,7 +225,17 @@ export interface ConversationSummary {
   title: string
   updatedAt: string
   engineId?: ExternalAgentId
+  archivedAt?: string
 }
+
+export interface SetConversationArchivedInput {
+  conversationId: string
+  archived: boolean
+}
+
+export type SetConversationArchivedResult =
+  | { ok: true; conversation: ConversationSummary }
+  | { ok: false; code: IpcErrorCode; message: string }
 export interface BotView {
   id: string
   name: string
@@ -404,3 +415,91 @@ export type ChooseWorkspaceResult =
 
 export type WorkspaceMutateResult =
   { ok: true; view: WorkspaceView } | { ok: false; code: string; message: string }
+
+// ---------- IPC 通道契约映射（Preload / Renderer 单一事实来源） ----------
+
+export interface IpcInvokeMap {
+  'personal-agent:runtime-status': { args: []; result: RuntimeStatus }
+  'personal-agent:list-pdfs': { args: [rootId: 'workspace']; result: ListPdfsResult }
+  'personal-agent:indexed-pdfs': { args: []; result: IndexedPdfsResult }
+  'personal-agent:knowledge-import': {
+    args: [input: { mode: KnowledgeMode; force: boolean }]
+    result: KnowledgeImportIpcResult
+  }
+  'personal-agent:knowledge-list': { args: []; result: KnowledgeListIpcResult }
+  'personal-agent:knowledge-search': {
+    args: [input: { query: string; mode?: KnowledgeMode }]
+    result: KnowledgeSearchIpcResult
+  }
+  'personal-agent:list-tasks': { args: []; result: ListTasksResult }
+  'personal-agent:list-conversations': { args: []; result: ListConversationsResult }
+  'personal-agent:get-conversation': {
+    args: [conversationId: string]
+    result: GetConversationResult
+  }
+  'personal-agent:set-conversation-archived': {
+    args: [input: SetConversationArchivedInput]
+    result: SetConversationArchivedResult
+  }
+  'personal-agent:send-message': {
+    args: [input: ConversationSendInput]
+    result: SendMessageIpcResult
+  }
+  'personal-agent:cancel-external-turn': { args: [taskId: string]; result: boolean }
+  'personal-agent:list-bots': { args: []; result: ListBotsResult }
+  'personal-agent:get-bot': { args: [botId: string]; result: GetBotResult }
+  'personal-agent:create-bot': { args: [input: CreateBotInput]; result: CreateBotResult }
+  'personal-agent:update-bot': { args: [input: UpdateBotInput]; result: UpdateBotResult }
+  'personal-agent:get-timeline': { args: [taskId: string | null]; result: TimelineIpcResult }
+  'personal-agent:permission-respond': {
+    args: [permissionId: string, decision: PermissionDecision]
+    result: PermissionRespondResult
+  }
+  'personal-agent:list-permissions': { args: [taskId: string]; result: PermissionListResult }
+  'personal-agent:get-model-settings': { args: []; result: GetModelSettingsResult }
+  'personal-agent:set-model-settings': {
+    args: [input: SetModelSettingsInput]
+    result: SetModelSettingsResult
+  }
+  'personal-agent:workspace-get': { args: []; result: WorkspaceView }
+  'personal-agent:workspace-choose': { args: []; result: ChooseWorkspaceResult }
+  'personal-agent:workspace-switch': { args: [dir: string]; result: ChooseWorkspaceResult }
+  'personal-agent:workspace-remove-bookmark': { args: [dir: string]; result: WorkspaceMutateResult }
+  'personal-agent:get-agent-profile': { args: []; result: GetAgentProfileResult }
+  'personal-agent:set-agent-profile': {
+    args: [input: SetAgentProfileInput]
+    result: SetAgentProfileResult
+  }
+  'personal-agent:external-agents-get': { args: []; result: ExternalAgentSettingsResult }
+  'personal-agent:external-agent-choose': {
+    args: [id: ExternalAgentId]
+    result: ExternalAgentSettingsResult
+  }
+  'personal-agent:external-agent-add': {
+    args: [input: CustomExternalAgentInput]
+    result: ExternalAgentSettingsResult
+  }
+  'personal-agent:external-agent-clear': {
+    args: [id: ExternalAgentId]
+    result: ExternalAgentSettingsResult
+  }
+  'personal-agent:run-workflow': { args: [input: RunWorkflowInput]; result: RunWorkflowIpcResult }
+  'personal-agent:reset-circuit-breaker': {
+    args: [taskId: string, reason?: string]
+    result: ResetCircuitBreakerResult
+  }
+  'personal-agent:get-appearance': { args: []; result: GetAppearanceResult }
+  'personal-agent:set-appearance': {
+    args: [input: SetAppearanceInput]
+    result: SetAppearanceResult
+  }
+  'personal-agent:logs:list': { args: [params?: LogsListParams]; result: ListLogsIpcResult }
+  'personal-agent:logs:groups': { args: [params?: LogsGroupParams]; result: GroupLogsIpcResult }
+  'personal-agent:logs:export': { args: [params?: { days?: number }]; result: ExportLogsIpcResult }
+  'personal-agent:logs:clear': { args: []; result: ClearLogsIpcResult }
+  'personal-agent:logs:open-dir': { args: []; result: string }
+  'personal-agent:logs:report': {
+    args: [input: LogsReportInput]
+    result: { ok: true; dropped?: boolean }
+  }
+}

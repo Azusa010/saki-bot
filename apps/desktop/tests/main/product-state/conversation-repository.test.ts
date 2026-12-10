@@ -75,4 +75,34 @@ describe('SqliteConversationRepository', () => {
 
     expect(() => repo.touch('不存在', '2026-09-17T15:00:00.000Z')).not.toThrow()
   })
+
+  it('setArchived 可设置与清除 archivedAt，list() 原样返回；不存在 ID 返回 false', () => {
+    const repo = makeRepo()
+    repo.insert(conversation('c-1'))
+    const archivedAt = '2026-09-17T16:00:00.000Z'
+
+    expect(repo.setArchived('c-1', archivedAt)).toBe(true)
+    expect(repo.findById('c-1')?.archivedAt).toBe(archivedAt)
+    expect(repo.list().find((c) => c.id === 'c-1')?.archivedAt).toBe(archivedAt)
+
+    expect(repo.setArchived('c-1', null)).toBe(true)
+    expect(repo.findById('c-1')?.archivedAt).toBeUndefined()
+    expect(repo.setArchived('不存在', archivedAt)).toBe(false)
+  })
+
+  it('findByBotId 优先返回未归档会话；全归档时仍兜底返回历史会话', () => {
+    const repo = makeRepo()
+    repo.insert({ ...conversation('c-bot-1', '2026-09-17T10:00:00.000Z'), botId: 'bot-default' })
+    repo.insert({
+      ...conversation('c-bot-2', '2026-09-17T11:00:00.000Z'),
+      createdAt: '2026-09-17T09:05:00.000Z',
+      botId: 'bot-default'
+    })
+
+    repo.setArchived('c-bot-1', '2026-09-17T12:00:00.000Z')
+    expect(repo.findByBotId('bot-default')?.id).toBe('c-bot-2')
+
+    repo.setArchived('c-bot-2', '2026-09-17T12:05:00.000Z')
+    expect(repo.findByBotId('bot-default')?.id).toBe('c-bot-1')
+  })
 })

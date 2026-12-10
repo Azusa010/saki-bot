@@ -185,7 +185,9 @@ describe('external engines through sendMessage', () => {
       taskId: null,
       createdAt: new Date().toISOString()
     })
-    expect(migrate(db)).toEqual([13])
+    expect(migrate(db)).toEqual(
+      MIGRATIONS.filter((migration) => migration.version > 12).map((migration) => migration.version)
+    )
     expect(new SqliteConversationRepository(db).findById(conversation)?.engineId).toBe('opencode')
     expect(db.prepare('SELECT session_id FROM external_agent_sessions').get()).toEqual({
       session_id: 'old-session'

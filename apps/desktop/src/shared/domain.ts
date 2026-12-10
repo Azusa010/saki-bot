@@ -183,6 +183,7 @@ export interface ConversationRecord {
   title: string
   createdAt: string
   updatedAt: string
+  archivedAt?: string
 }
 
 // 一条对话消息

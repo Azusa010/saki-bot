@@ -12,6 +12,7 @@ import { M0010_CREATE_BOTS } from './0010-create-bots'
 import { M0011_RENAME_DEFAULT_BOT } from './0011-rename-default-bot'
 import { M0012_CONVERSATION_ENGINES } from './0012-conversation-engines'
 import { M0013_EXPAND_CONVERSATION_ENGINES } from './0013-expand-conversation-engines'
+import { M0014_ARCHIVE_CONVERSATIONS } from './0014-archive-conversations'
 
 export type { Migration }
 
@@ -28,5 +29,6 @@ export const MIGRATIONS: Migration[] = [
   M0010_CREATE_BOTS,
   M0011_RENAME_DEFAULT_BOT,
   M0012_CONVERSATION_ENGINES,
-  M0013_EXPAND_CONVERSATION_ENGINES
+  M0013_EXPAND_CONVERSATION_ENGINES,
+  M0014_ARCHIVE_CONVERSATIONS
 ]

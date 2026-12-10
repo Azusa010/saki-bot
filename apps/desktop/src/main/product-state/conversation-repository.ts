@@ -11,6 +11,7 @@ interface ConversationRow {
   created_at: string
   updated_at: string
   engine_id: string | null
+  archived_at: string | null
 }
 
 function toRecord(row: ConversationRow): ConversationRecord {
@@ -28,6 +29,9 @@ function toRecord(row: ConversationRow): ConversationRecord {
       throw new Error(`无法识别会话的执行引擎：${row.engine_id}`)
     record.engineId = row.engine_id
   }
+  if (row.archived_at !== null && row.archived_at !== undefined) {
+    record.archivedAt = row.archived_at
+  }
   return record
 }
 
@@ -38,6 +42,8 @@ export interface ConversationRepository {
   list(): ConversationRecord[]
   // 刷一次 updated_at，表示这个会话刚被用过
   touch(id: string, updatedAt: string): void
+  // 设置或清除归档时间戳（null 表示取消归档）
+  setArchived(id: string, archivedAt: string | null): boolean
 }
 
 export class SqliteConversationRepository implements ConversationRepository {
@@ -46,8 +52,8 @@ export class SqliteConversationRepository implements ConversationRepository {
   insert(record: ConversationRecord): void {
     this.db
       .prepare(
-        `INSERT INTO conversations (id, bot_id, title, created_at, updated_at, engine_id)
-         VALUES (?, ?, ?, ?, ?, ?)`
+        `INSERT INTO conversations (id, bot_id, title, created_at, updated_at, engine_id, archived_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?)`
       )
       .run(
         record.id,
@@ -55,14 +61,15 @@ export class SqliteConversationRepository implements ConversationRepository {
         record.title,
         record.createdAt,
         record.updatedAt,
-        record.engineId ?? null
+        record.engineId ?? null,
+        record.archivedAt ?? null
       )
   }
 
   findById(id: string): ConversationRecord | null {
     const row = this.db
       .prepare(
-        `SELECT id, bot_id, title, created_at, updated_at, engine_id FROM conversations WHERE id = ?`
+        `SELECT id, bot_id, title, created_at, updated_at, engine_id, archived_at FROM conversations WHERE id = ?`
       )
       .get(id) as ConversationRow | undefined
     return row === undefined ? null : toRecord(row)
@@ -70,8 +77,8 @@ export class SqliteConversationRepository implements ConversationRepository {
   findByBotId(botId: string): ConversationRecord | null {
     const row = this.db
       .prepare(
-        `SELECT id, bot_id, title, created_at, updated_at, engine_id FROM conversations
-         WHERE bot_id = ? AND engine_id IS NULL ORDER BY created_at, id LIMIT 1`
+        `SELECT id, bot_id, title, created_at, updated_at, engine_id, archived_at FROM conversations
+         WHERE bot_id = ? AND engine_id IS NULL ORDER BY (archived_at IS NOT NULL), created_at, id LIMIT 1`
       )
       .get(botId) as ConversationRow | undefined
     return row === undefined ? null : toRecord(row)
@@ -80,7 +87,7 @@ export class SqliteConversationRepository implements ConversationRepository {
   list(): ConversationRecord[] {
     const rows = this.db
       .prepare(
-        `SELECT id, bot_id, title, created_at, updated_at, engine_id
+        `SELECT id, bot_id, title, created_at, updated_at, engine_id, archived_at
          FROM conversations ORDER BY updated_at DESC`
       )
       .all() as ConversationRow[]
@@ -89,5 +96,12 @@ export class SqliteConversationRepository implements ConversationRepository {
 
   touch(id: string, updatedAt: string): void {
     this.db.prepare(`UPDATE conversations SET updated_at = ? WHERE id = ?`).run(updatedAt, id)
+  }
+
+  setArchived(id: string, archivedAt: string | null): boolean {
+    const result = this.db
+      .prepare(`UPDATE conversations SET archived_at = ? WHERE id = ?`)
+      .run(archivedAt, id)
+    return result.changes > 0
   }
 }

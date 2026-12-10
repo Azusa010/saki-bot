@@ -20,10 +20,13 @@ import type {
   TaskTimeline,
   ListConversationsResult,
   GetConversationResult,
+  SetConversationArchivedInput,
+  SetConversationArchivedResult,
   SendMessageIpcResult,
   ConversationSendInput,
   AgentStreamNotice,
   GetAgentProfileResult,
+  SetAgentProfileResult,
   ExternalAgentSettingsResult,
   CustomExternalAgentInput,
   SetAgentProfileInput,
@@ -93,6 +96,10 @@ export type PersonalAgentApi = {
   listConversations(): Promise<ListConversationsResult>
   /** 读一段会话的全部消息；assistant 消息内嵌任务 timeline */
   getConversation(conversationId: string): Promise<GetConversationResult>
+  /** 归档或取消归档指定会话 */
+  setConversationArchived(
+    input: SetConversationArchivedInput
+  ): Promise<SetConversationArchivedResult>
   /** 发一条消息。conversationId 传 null = 开新会话；回包带会话 id；可指定 botId */
   sendMessage(input: ConversationSendInput): Promise<SendMessageIpcResult>
   cancelExternalTurn(taskId: string): Promise<boolean>
@@ -129,7 +136,7 @@ export type PersonalAgentApi = {
   onPermissionNotice(listener: (notice: PermissionNotice) => void): () => void
   onAgentStream(listener: (notice: AgentStreamNotice) => void): () => void
   getAgentProfile(): Promise<GetAgentProfileResult>
-  setAgentProfile(input: SetAgentProfileInput): Promise<SetModelSettingsResult>
+  setAgentProfile(input: SetAgentProfileInput): Promise<SetAgentProfileResult>
   getExternalAgentSettings(): Promise<ExternalAgentSettingsResult>
   chooseExternalAgent(id: ExternalAgentId): Promise<ExternalAgentSettingsResult>
   addExternalAgent(input: CustomExternalAgentInput): Promise<ExternalAgentSettingsResult>

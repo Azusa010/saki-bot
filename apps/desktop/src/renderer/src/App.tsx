@@ -1,18 +1,18 @@
-import { WelcomeView } from './components/WelcomeView'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { ChevronDown, Ellipsis, Plus, Share2 } from 'lucide-react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { isExternalAgentId, type AgentEngineId } from '../../shared/agent-engines'
 import type {
+  BotView,
   MessageView,
   PermissionDecision,
   PermissionRecord,
   PermissionRespondResult,
   SendMessageIpcResult,
-  BotView,
   WorkspaceView
 } from '../../shared/ipc-contract'
 import type { EffectiveTheme } from '../../shared/theme'
-import { isExternalAgentId, type AgentEngineId } from '../../shared/agent-engines'
 import { BotDialog } from './components/BotDialog'
+import { ChatHeader } from './components/ChatHeader'
 import { Composer } from './components/Composer'
 import { DiagnosticsDialog } from './components/DiagnosticsDialog'
 import { ErrorBoundary } from './components/ErrorBoundary'
@@ -23,21 +23,13 @@ import { PermissionCard } from './components/PermissionCard'
 import { SettingsPage } from './components/SettingsPage'
 import { Sidebar, type AppView } from './components/Sidebar'
 import { TitleBar } from './components/TitleBar'
+import { WelcomeView } from './components/WelcomeView'
 import { WorkflowCenter } from './components/WorkflowCenter'
+import { useAgentStream } from './hooks/use-agent-stream'
 import { type AsciiPlateKey } from './lib/ascii-plates'
-import { getTreeConnector } from './lib/ascii-micro'
-import {
-  applyStreamNotice,
-  applyThinkingTraceNotice,
-  createInitialStreamState,
-  type LiveStreamState,
-  type TaskThinkingTrace,
-  type ThinkingSegment,
-  timelineToMarkdown
-} from './view-model'
 import { applyThemeToRoot } from './lib/theme'
 import { cn } from './lib/utils'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { timelineToMarkdown } from './view-model'
 
 function App(): React.JSX.Element {
   const queryClient = useQueryClient()
@@ -77,7 +69,6 @@ function App(): React.JSX.Element {
   const [running, setRunning] = useState(false)
   const [newEngineId, setNewEngineId] = useState<AgentEngineId>('saki')
   const [runningExternal, setRunningExternal] = useState(false)
-  const [streamState, setStreamState] = useState<LiveStreamState | null>(null)
   const [indexedCount, setIndexedCount] = useState<number | null>(null)
   const [feedback, setFeedback] = useState<string | null>(null)
   const [workspace, setWorkspace] = useState<WorkspaceView | null>(null)
@@ -87,7 +78,6 @@ function App(): React.JSX.Element {
   const [editingBot, setEditingBot] = useState<BotView | null>(null)
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
   const [inspectorOpen, setInspectorOpen] = useState(false)
-  const [personaMenuOpen, setPersonaMenuOpen] = useState(false)
   const [manualPlate, setManualPlate] = useState<AsciiPlateKey | null>(null)
   const [effectiveTheme, setEffectiveTheme] = useState<EffectiveTheme>(() =>
     document.documentElement.classList.contains('dark') ? 'dark' : 'light'
@@ -97,14 +87,24 @@ function App(): React.JSX.Element {
   const inputRef = useRef<HTMLTextAreaElement | null>(null)
   const feedbackTimer = useRef<number | null>(null)
 
+  const {
+    streamState,
+    thinkingByTaskId,
+    thinkingSegmentsByTaskId,
+    typingTaskId,
+    beginStreamTurn,
+    finishStreamTurn,
+    clearTypingTask
+  } = useAgentStream()
+
   const defaultBot = bots.find((b) => b.isDefault) ?? bots[0] ?? null
   const activeBot = (activeBotId ? bots.find((b) => b.id === activeBotId) : null) ?? defaultBot
 
-  const showFeedback = (text: string): void => {
+  const showFeedback = useCallback((text: string): void => {
     setFeedback(text)
     if (feedbackTimer.current !== null) window.clearTimeout(feedbackTimer.current)
     feedbackTimer.current = window.setTimeout(() => setFeedback(null), 2600)
-  }
+  }, [])
 
   const loadConversation = useCallback(async (conversationId: string): Promise<void> => {
     setMessagesError(null)
@@ -163,37 +163,6 @@ function App(): React.JSX.Element {
     return unsubscribe
   }, [])
 
-  const [thinkingByTaskId, setThinkingByTaskId] = useState<Record<string, string>>({})
-  const [thinkingTraceByTaskId, setThinkingTraceByTaskId] = useState<
-    Record<string, TaskThinkingTrace>
-  >({})
-  const thinkingSegmentsByTaskId = useMemo(() => {
-    const out: Record<string, ThinkingSegment[]> = {}
-    for (const [taskId, trace] of Object.entries(thinkingTraceByTaskId)) {
-      out[taskId] = trace.segments
-    }
-    return out
-  }, [thinkingTraceByTaskId])
-  // 打字机归属：最近一次吐过正文增量的任务。发送/切换会话时清位，
-  // 任务完成后不清——正式消息要接续同一条打字曲线，换场不蹦字。
-  const [typingTaskId, setTypingTaskId] = useState<string | null>(null)
-
-  useEffect(() => {
-    const unsubscribe = window.personalAgent.onAgentStream((notice) => {
-      setStreamState((current) => applyStreamNotice(current, notice))
-      setThinkingTraceByTaskId((prev) => applyThinkingTraceNotice(prev, notice))
-      if (notice.kind === 'thinking') {
-        setThinkingByTaskId((prev) => ({
-          ...prev,
-          [notice.taskId]: (prev[notice.taskId] ?? '') + notice.delta
-        }))
-      } else if (notice.kind === 'reply') {
-        setTypingTaskId((current) => current ?? notice.taskId)
-      }
-    })
-    return unsubscribe
-  }, [])
-
   // 工作区视图首载
   useEffect(() => {
     let cancelled = false
@@ -209,7 +178,6 @@ function App(): React.JSX.Element {
   }, [])
 
   // 主题的唯一驱动方是主进程：用户切换与「跟随系统」时的 OS 变化都从这里下发。
-  // renderer 只负责把 effective 值落到 <html>，不自己算、也不自己存。
   useEffect(() => {
     void window.personalAgent
       .getAppearance()
@@ -252,18 +220,42 @@ function App(): React.JSX.Element {
   const handleSelectBot = (bot: BotView): void => {
     setActiveBotId(bot.id)
     setManualPlate(null)
-    setPersonaMenuOpen(false)
     setActiveView('chat')
     setSelectedConversationId(bot.conversationId)
-    setTypingTaskId(null)
+    clearTypingTask()
     void loadConversation(bot.conversationId)
   }
 
   const handleSelectConversation = (conversationId: string): void => {
     setActiveView('chat')
     setSelectedConversationId(conversationId)
-    setTypingTaskId(null)
+    clearTypingTask()
     void loadConversation(conversationId)
+  }
+
+  const handleArchiveConversation = async (
+    conversationId: string,
+    archived: boolean
+  ): Promise<void> => {
+    try {
+      const res = await window.personalAgent.setConversationArchived({ conversationId, archived })
+      if (!res.ok) {
+        showFeedback(`[${res.code}] ${res.message}`)
+        return
+      }
+      void queryClient.invalidateQueries({ queryKey: ['conversations'] })
+      if (archived && selectedConversationId === conversationId && !running) {
+        setSelectedConversationId(null)
+        setMessages([])
+        setMessagesError(null)
+        clearTypingTask()
+      }
+      showFeedback(
+        archived ? `已归档对话：${res.conversation.title}` : `已取消归档：${res.conversation.title}`
+      )
+    } catch (err) {
+      showFeedback(`归档操作失败：${err instanceof Error ? err.message : String(err)}`)
+    }
   }
 
   const handleToggleTheme = (): void => {
@@ -290,20 +282,20 @@ function App(): React.JSX.Element {
     void queryClient.invalidateQueries({ queryKey: ['bots'] })
     setActiveBotId(savedBot.id)
     setSelectedConversationId(savedBot.conversationId)
-    setTypingTaskId(null)
+    clearTypingTask()
     void loadConversation(savedBot.conversationId)
     showFeedback(editingBot ? `已更新伴侣设定：${savedBot.name}` : `已创建伴侣：${savedBot.name}`)
   }
 
-  const handleNewChat = (): void => {
+  const handleNewChat = useCallback((): void => {
     setActiveView('chat')
     setSelectedConversationId(null)
     setNewEngineId('saki')
     setMessages([])
     setMessagesError(null)
-    setTypingTaskId(null)
+    clearTypingTask()
     inputRef.current?.focus()
-  }
+  }, [clearTypingTask])
 
   const handleSend = async (text: string): Promise<void> => {
     setRunning(true)
@@ -313,8 +305,7 @@ function App(): React.JSX.Element {
         : conversations.find((conversation) => conversation.id === selectedConversationId)?.engineId
     setRunningExternal(isExternalAgentId(engine))
     setPendingText(text)
-    setTypingTaskId(null)
-    setStreamState(createInitialStreamState())
+    beginStreamTurn()
     let result: SendMessageIpcResult
     try {
       result = await window.personalAgent.sendMessage({
@@ -324,7 +315,6 @@ function App(): React.JSX.Element {
         ...(selectedConversationId === null ? { engineId: newEngineId } : {})
       })
     } catch (err) {
-      // 正常不会进这里：sendMessage 的契约是永不抛。真抛了说明 preload / IPC 层坏了。
       result = {
         ok: false,
         code: 'RUNTIME_CRASHED',
@@ -340,7 +330,7 @@ function App(): React.JSX.Element {
     setRunning(false)
     setRunningExternal(false)
     setPendingText(null)
-    setStreamState(null)
+    finishStreamTurn()
     void loadIndexedCount()
   }
 
@@ -404,12 +394,11 @@ function App(): React.JSX.Element {
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [])
+  }, [handleNewChat])
 
-  // 新对话：消息轨道空着时，hero 与输入区合成一列居中，而不是 hero 浮在中间、输入框吊在底部
+  // 新对话：消息轨道空着时，hero 与输入区合成一列居中
   const showWelcome =
     messages.length === 0 && !pendingText && messagesError === null && pendingPermission === null
-  // 诊断面板与导出都跟着「最近一次执行」走：一段会话可能有多轮任务。
   const lastTaskId = [...messages].reverse().find((m) => m.taskId !== null)?.taskId ?? null
 
   return (
@@ -436,6 +425,7 @@ function App(): React.JSX.Element {
               workspace={workspace}
               onSelectView={setActiveView}
               onSelectConversation={handleSelectConversation}
+              onArchiveConversation={(id, archived) => void handleArchiveConversation(id, archived)}
               onNewChat={handleNewChat}
               onOpenIndex={() => setIndexOpen(true)}
               onSettings={() => setActiveView('settings')}
@@ -467,120 +457,21 @@ function App(): React.JSX.Element {
             />
           ) : activeView === 'chat' ? (
             <section className="relative flex min-w-0 flex-1 flex-col">
-              <header
-                className={cn(
-                  'flex h-12 shrink-0 items-center justify-between px-5 transition-colors duration-300',
-                  showWelcome
-                    ? 'border-b border-transparent bg-transparent'
-                    : 'border-b border-border/50 bg-background/85 backdrop-blur-sm'
-                )}
-              >
-                <div className="flex min-w-0 items-center gap-2.5">
-                  {activeBot && (
-                    <div className="relative">
-                      <button
-                        type="button"
-                        title="切换或编辑智能体伴侣"
-                        onClick={() => setPersonaMenuOpen((v) => !v)}
-                        className="flex h-8 shrink-0 items-center gap-1.5 rounded-full m3-state bg-tonal px-3 font-mono text-[11.5px] font-medium text-tonal-foreground shadow-xs"
-                      >
-                        <span className="leading-none">{activeBot.avatar || '◈'}</span>
-                        <span className="max-w-[132px] truncate font-medium">{activeBot.name}</span>
-                        <ChevronDown size={12} />
-                      </button>
-
-                      {personaMenuOpen && (
-                        <>
-                          <button
-                            type="button"
-                            aria-label="关闭角色菜单"
-                            className="fixed inset-0 z-40 cursor-default"
-                            onClick={() => setPersonaMenuOpen(false)}
-                          />
-                          <div className="absolute left-0 top-10 z-50 w-[248px] rounded-2xl m3-squircle border border-border/60 bg-surface-high p-2 shadow-[var(--elevation-3)]">
-                            <div className="px-3 pb-1.5 pt-0.5 font-mono text-[10px] tracking-[0.08em] text-muted-foreground">
-                              :: COMPANIONS
-                            </div>
-                            {bots.map((bot, idx) => {
-                              const isCurrent = bot.id === activeBot.id
-                              return (
-                                <button
-                                  key={bot.id}
-                                  type="button"
-                                  onClick={() => handleSelectBot(bot)}
-                                  className={`flex w-full items-center gap-2 rounded-xl m3-state px-3 py-2 text-left text-[12.5px] ${
-                                    isCurrent
-                                      ? 'm3-pill-active bg-tonal font-medium text-tonal-foreground'
-                                      : 'text-foreground hover:bg-surface-highest/70'
-                                  }`}
-                                >
-                                  <span
-                                    aria-hidden="true"
-                                    className="font-mono text-[10px] text-muted-foreground/60"
-                                  >
-                                    {getTreeConnector(idx, bots.length)}
-                                  </span>
-                                  <span>{bot.avatar || '◈'}</span>
-                                  <span className="min-w-0 flex-1 truncate">{bot.name}</span>
-                                </button>
-                              )
-                            })}
-                            <div className="my-1.5 border-t border-border/60" />
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setPersonaMenuOpen(false)
-                                handleEditBot(activeBot)
-                              }}
-                              className="flex w-full items-center justify-between rounded-xl m3-state px-3 py-1.5 font-mono text-[11px] text-muted-foreground hover:bg-surface-highest/70 hover:text-foreground"
-                            >
-                              <span>编辑当前伴侣设定</span>
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setPersonaMenuOpen(false)
-                                handleCreateBot()
-                              }}
-                              className="flex w-full items-center gap-1.5 rounded-xl m3-state px-3 py-1.5 font-mono text-[11px] text-gold hover:bg-surface-highest/70"
-                            >
-                              <Plus size={11} />
-                              <span>新建伴侣角色</span>
-                            </button>
-                          </div>
-                        </>
-                      )}
-                    </div>
-                  )}
-                  <span className="font-mono text-muted-foreground">/</span>
-                  <span className="truncate font-serif text-[14.5px] font-medium text-foreground">
-                    {selected === null
-                      ? messages.length === 0
-                        ? '新对话'
-                        : activeBot?.name || '会话'
-                      : selected.title}
-                  </span>
-                </div>
-                <div className="flex shrink-0 items-center gap-1">
-                  <button
-                    type="button"
-                    aria-label="导出本轮记录"
-                    title="复制本轮记录为 Markdown"
-                    onClick={() => void handleExport()}
-                    className="grid size-9 place-items-center rounded-full m3-state text-muted-foreground hover:bg-surface-high hover:text-foreground"
-                  >
-                    <Share2 size={14} />
-                  </button>
-                  <button
-                    type="button"
-                    aria-label="更多操作"
-                    onClick={() => showFeedback('更多会话操作暂未实现。')}
-                    className="grid size-9 place-items-center rounded-full m3-state text-muted-foreground hover:bg-surface-high hover:text-foreground"
-                  >
-                    <Ellipsis size={16} />
-                  </button>
-                </div>
-              </header>
+              <ChatHeader
+                showWelcome={showWelcome}
+                activeBot={activeBot}
+                bots={bots}
+                selected={selected}
+                hasMessages={messages.length > 0}
+                onSelectBot={handleSelectBot}
+                onEditBot={handleEditBot}
+                onCreateBot={handleCreateBot}
+                onExport={() => void handleExport()}
+                onArchiveConversation={(id, archived) =>
+                  void handleArchiveConversation(id, archived)
+                }
+                onFeedback={showFeedback}
+              />
 
               <div className="relative flex min-h-0 flex-1 flex-col">
                 <MessageStream
@@ -633,7 +524,6 @@ function App(): React.JSX.Element {
                 </div>
               </div>
 
-              {/* 审批：自输入区上拉的非模态面板，对话仍可读可滚动 */}
               {pendingPermission !== null && (
                 <PermissionCard
                   key={pendingPermission.id}

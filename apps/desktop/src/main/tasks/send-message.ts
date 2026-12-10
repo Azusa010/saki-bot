@@ -88,6 +88,9 @@ export async function sendMessage(
     if (input.engineId !== undefined && input.engineId !== (engineId ?? 'saki')) {
       return reject('该会话的执行引擎已绑定，请新建对话')
     }
+    if (existing.archivedAt) {
+      deps.conversations.setArchived(conversationId, null)
+    }
   } else if (isExternalAgentId(input.engineId)) {
     engineId = input.engineId
   }

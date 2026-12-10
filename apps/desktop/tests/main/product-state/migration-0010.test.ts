@@ -117,6 +117,9 @@ describe('Migration 0010: create-bots', () => {
 
 describe('默认 Bot 品牌升级', () => {
   const migrationsThroughV10 = MIGRATIONS.filter((migration) => migration.version <= 10)
+  const versionsAfterV10 = MIGRATIONS.filter((migration) => migration.version > 10).map(
+    (migration) => migration.version
+  )
 
   it('升级旧默认名称，保留用户的人设、自定义 Bot 和默认会话', () => {
     db = openProductState(MEMORY_DB)
@@ -127,7 +130,7 @@ describe('默认 Bot 品牌升级', () => {
       UPDATE conversations SET title = '已有会话' WHERE id = 'c-bot-default';
     `)
 
-    expect(migrate(db)).toEqual([11, 12, 13])
+    expect(migrate(db)).toEqual(versionsAfterV10)
     expect(db.prepare("SELECT name, persona FROM bots WHERE id = 'bot-default'").get()).toEqual({
       name: 'saki-bot',
       persona: '我的自定义人设'
@@ -146,7 +149,7 @@ describe('默认 Bot 品牌升级', () => {
     migrate(db, migrationsThroughV10)
     db.exec("UPDATE bots SET name = '我的助手' WHERE id = 'bot-default'")
 
-    expect(migrate(db)).toEqual([11, 12, 13])
+    expect(migrate(db)).toEqual(versionsAfterV10)
     expect(db.prepare("SELECT name FROM bots WHERE id = 'bot-default'").get()).toEqual({
       name: '我的助手'
     })

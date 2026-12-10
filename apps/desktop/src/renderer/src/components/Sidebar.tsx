@@ -1,4 +1,4 @@
-import { Database, Plus, Settings, X, Zap } from 'lucide-react'
+import { Archive, ArchiveRestore, Database, Plus, Settings, X, Zap } from 'lucide-react'
 import type { ConversationSummary, WorkspaceView } from '../../../shared/ipc-contract'
 import { getTreeConnector } from '@renderer/lib/ascii-micro'
 import { AsciiSpinner } from './AsciiPrimitives'
@@ -15,6 +15,7 @@ export interface SidebarProps {
   workspace?: WorkspaceView | null
   onSelectView: (view: AppView) => void
   onSelectConversation: (conversationId: string) => void
+  onArchiveConversation?: (conversationId: string, archived: boolean) => void
   onNewChat: () => void
   onOpenIndex: () => void
   onSettings: () => void
@@ -37,6 +38,7 @@ export function Sidebar({
   workspace = null,
   onSelectView,
   onSelectConversation,
+  onArchiveConversation,
   onNewChat,
   onOpenIndex,
   onSettings,
@@ -47,6 +49,74 @@ export function Sidebar({
   const currentWorkspace = workspace?.current ?? ''
   const currentWorkspaceName = dirDisplayName(currentWorkspace)
   const otherBookmarks = (workspace?.bookmarks ?? []).filter((dir) => dir !== currentWorkspace)
+  const activeConversations = conversations.filter((conv) => !conv.archivedAt)
+  const archivedConversations = conversations.filter((conv) => Boolean(conv.archivedAt))
+
+  const renderConversationRow = (
+    conv: ConversationSummary,
+    idx: number,
+    total: number,
+    archived: boolean
+  ): React.JSX.Element => {
+    const active = activeView === 'chat' && selectedConversationId === conv.id
+    return (
+      <div
+        key={conv.id}
+        className={cn(
+          'group flex w-full items-center gap-0.5 rounded-full pr-1 transition-colors',
+          active
+            ? 'm3-pill-active bg-tonal font-medium text-tonal-foreground'
+            : 'text-foreground/80 hover:bg-surface-high/70 hover:text-foreground'
+        )}
+      >
+        <button
+          type="button"
+          onClick={() => onSelectConversation(conv.id)}
+          className="flex min-w-0 flex-1 items-center gap-1.5 rounded-full m3-state px-2.5 py-1.5 text-left"
+        >
+          <span
+            aria-hidden="true"
+            className="shrink-0 font-mono text-[10px] text-muted-foreground/60"
+          >
+            {getTreeConnector(idx, total)}
+          </span>
+          {active && running ? (
+            <AsciiSpinner className="text-[11px] text-tonal-foreground" />
+          ) : (
+            <span
+              aria-hidden="true"
+              className={cn(
+                'w-3 shrink-0 text-center font-mono text-[10.5px]',
+                active ? 'text-tonal-foreground' : 'text-muted-foreground'
+              )}
+            >
+              {active ? '◈' : '·'}
+            </span>
+          )}
+          <span className="min-w-0 flex-1 truncate text-[12.5px]">{conv.title}</span>
+        </button>
+        {onArchiveConversation && (
+          <button
+            type="button"
+            title={archived ? '取消归档' : '归档对话'}
+            aria-label={archived ? '取消归档' : '归档对话'}
+            onClick={(event) => {
+              event.stopPropagation()
+              onArchiveConversation(conv.id, !archived)
+            }}
+            className={cn(
+              'grid size-6 shrink-0 place-items-center rounded-full opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 focus:opacity-100',
+              active
+                ? 'text-tonal-foreground/80 hover:bg-background/25 hover:text-tonal-foreground'
+                : 'text-muted-foreground hover:bg-surface-highest hover:text-foreground'
+            )}
+          >
+            {archived ? <ArchiveRestore size={12} /> : <Archive size={12} />}
+          </button>
+        )}
+      </div>
+    )
+  }
 
   return (
     <aside className="flex w-[272px] shrink-0 flex-col border-r border-border/50 bg-surface-low opacity-80 transition-opacity duration-300 hover:opacity-100 focus-within:opacity-100">
@@ -128,53 +198,19 @@ export function Sidebar({
             >
               <span className="truncate">{currentWorkspaceName}</span>
               <span className="ml-auto font-mono text-[10px] text-muted-foreground">
-                {conversations.length}
+                {activeConversations.length}
               </span>
             </summary>
 
             <div className="mt-1 flex flex-col gap-0.5 pl-1.5">
-              {conversations.length === 0 ? (
+              {activeConversations.length === 0 ? (
                 <div className="px-3 py-1.5 font-mono text-[11px] text-muted-foreground">
                   └─ 暂无历史对话
                 </div>
               ) : (
-                conversations.map((conv, idx) => {
-                  const active = activeView === 'chat' && selectedConversationId === conv.id
-                  return (
-                    <button
-                      key={conv.id}
-                      type="button"
-                      onClick={() => onSelectConversation(conv.id)}
-                      className={cn(
-                        'flex w-full items-center gap-1.5 rounded-full m3-state px-2.5 py-1.5 text-left',
-                        active
-                          ? 'm3-pill-active bg-tonal font-medium text-tonal-foreground'
-                          : 'text-foreground/80 hover:bg-surface-high/70 hover:text-foreground'
-                      )}
-                    >
-                      <span
-                        aria-hidden="true"
-                        className="shrink-0 font-mono text-[10px] text-muted-foreground/60"
-                      >
-                        {getTreeConnector(idx, conversations.length)}
-                      </span>
-                      {active && running ? (
-                        <AsciiSpinner className="text-[11px] text-tonal-foreground" />
-                      ) : (
-                        <span
-                          aria-hidden="true"
-                          className={cn(
-                            'w-3 shrink-0 text-center font-mono text-[10.5px]',
-                            active ? 'text-tonal-foreground' : 'text-muted-foreground'
-                          )}
-                        >
-                          {active ? '◈' : '·'}
-                        </span>
-                      )}
-                      <span className="min-w-0 flex-1 truncate text-[12.5px]">{conv.title}</span>
-                    </button>
-                  )
-                })
+                activeConversations.map((conv, idx) =>
+                  renderConversationRow(conv, idx, activeConversations.length, false)
+                )
               )}
             </div>
           </details>
@@ -215,6 +251,24 @@ export function Sidebar({
               </div>
             </details>
           ))}
+
+          {/* 已归档对话（默认折叠） */}
+          {archivedConversations.length > 0 && (
+            <details className="folio-details mt-1 border-t border-border/40 pt-2">
+              <summary className="rounded-full px-2.5 py-1.5 font-mono text-[12px] text-muted-foreground transition-colors hover:bg-surface-high/60 hover:text-foreground">
+                <Archive size={12} className="shrink-0 text-muted-foreground" />
+                <span className="truncate">已归档</span>
+                <span className="ml-auto font-mono text-[10px] text-muted-foreground">
+                  {archivedConversations.length}
+                </span>
+              </summary>
+              <div className="mt-1 flex flex-col gap-0.5 pl-1.5">
+                {archivedConversations.map((conv, idx) =>
+                  renderConversationRow(conv, idx, archivedConversations.length, true)
+                )}
+              </div>
+            </details>
+          )}
         </div>
       </div>
 

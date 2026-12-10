@@ -38,7 +38,7 @@ describe('侧栏 Antigravity 2.0 骨架与接线', () => {
     expect(sidebarSource).toContain('aria-label="主导航"')
     expect(sidebarSource).toContain('PROJECTS')
     expect(sidebarSource).toContain('<details')
-    expect(sidebarSource).toContain('conversations.map')
+    expect(sidebarSource).toMatch(/activeConversations\.map|conversations\.map/)
     expect(sidebarSource).toContain('onSelectConversation')
     expect(sidebarSource).not.toContain('WORKFLOW')
     expect(sidebarSource).not.toContain('RUNTIME:')
