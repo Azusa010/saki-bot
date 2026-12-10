@@ -9,8 +9,9 @@ export function resolveWithinRoot(root: string, candidate: string): string | nul
   const abs = toPosix(resolve(candidate))
   const lowerBase = base.toLowerCase()
   const lowerAbs = abs.toLowerCase()
+  const prefix = lowerBase.endsWith('/') ? lowerBase : `${lowerBase}/`
 
-  if (lowerAbs !== lowerBase && !lowerAbs.startsWith(lowerBase + '/')) {
+  if (lowerAbs !== lowerBase && !lowerAbs.startsWith(prefix)) {
     return null
   }
   return abs
