@@ -13,7 +13,7 @@ from uuid import UUID
 
 from pydantic import ValidationError
 
-from personal_agent.model_gateway import Observation
+from personal_agent.conversation.model.gateway import Observation
 from personal_agent.protocol.models import SummaryFact
 
 READ_DOCUMENT_CAPABILITY = "read_document"

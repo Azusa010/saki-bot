@@ -9,13 +9,13 @@ from pathlib import Path
 
 import pytest
 
-from personal_agent.host_channel import (
+from personal_agent.protocol.models import HostExecuteToolParams
+from personal_agent.runtime import run
+from personal_agent.shared.host_channel import (
     HostChannel,
     HostChannelClosed,
     HostRequestFailed,
 )
-from personal_agent.protocol.models import HostExecuteToolParams
-from personal_agent.runtime import run
 
 FIXTURES_DIR = (
     Path(__file__).resolve().parents[3] / "packages" / "protocol" / "fixtures"

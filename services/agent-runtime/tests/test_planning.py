@@ -11,7 +11,7 @@ TASK-028 起计划是完整的 Golden Path：两个 READ 加三个 WRITE（建�
 import pytest
 from pydantic import ValidationError
 
-from personal_agent.planning import PlanError, PlanStep, make_plan
+from personal_agent.conversation.planning.planning import PlanError, PlanStep, make_plan
 
 GOAL = "整理工作区里的 PDF，给出带页码引用的摘要"
 VISIBLE = [

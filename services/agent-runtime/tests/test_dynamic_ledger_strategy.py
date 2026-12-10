@@ -15,6 +15,10 @@ from pathlib import Path
 from typing import Any
 
 from personal_agent.conversation.ledger import MainEventLedger
+from personal_agent.conversation.loop.strategy import (
+    AgentStrategy,
+    DynamicLedgerStrategy,
+)
 from personal_agent.conversation.model.gateway import (
     ModelContext,
     ModelDecision,
@@ -23,7 +27,6 @@ from personal_agent.conversation.model.gateway import (
     ToolCallDecision,
 )
 from personal_agent.conversation.windows import SlidingWindowLedger
-from personal_agent.engine import Budget
 from personal_agent.protocol.models import (
     HostExecuteToolParams,
     HostExecuteToolResult,
@@ -31,10 +34,7 @@ from personal_agent.protocol.models import (
     RunTaskCompleted,
     RunTaskFailed,
 )
-from personal_agent.strategy import (
-    AgentStrategy,
-    DynamicLedgerStrategy,
-)
+from personal_agent.shared.budget import Budget
 
 
 class MockChannel:

@@ -134,7 +134,7 @@ function scanJsxMountRecursively(dir) {
 console.log('⏳ (3/3) 正在通过 Vulture 扫描 Python Agent 运行时死代码...')
 try {
   const vultureCmd =
-    'uv run --locked vulture src .vulture_whitelist.py --min-confidence 60 --exclude "src/personal_agent/protocol/models.py"'
+    'uv run --locked vulture src .vulture_whitelist.py --min-confidence 60 --exclude "src/personal_agent/protocol/models"'
   const vultureOutput = execSync(vultureCmd, {
     cwd: pythonDir,
     encoding: 'utf-8',

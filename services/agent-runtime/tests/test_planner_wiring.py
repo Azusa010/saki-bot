@@ -7,10 +7,10 @@ handle_make_plan 的异常翻译。
 
 import json
 
-from personal_agent.live_model import LIVE_MODEL_ENV
-from personal_agent.live_planner import LivePlanner
-from personal_agent.model_gateway import ModelCallFailed
-from personal_agent.planner import DeterministicPlanner
+from personal_agent.conversation.model.gateway import ModelCallFailed
+from personal_agent.conversation.model.live_model import LIVE_MODEL_ENV
+from personal_agent.conversation.model.live_planner import LivePlanner
+from personal_agent.conversation.planning.planner import DeterministicPlanner
 from personal_agent.runtime import (
     PLAN_MODEL_FAILED,
     SCRIPT_ENV,

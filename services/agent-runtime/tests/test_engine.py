@@ -15,25 +15,13 @@ import re
 import pytest
 from pydantic import ValidationError
 
-from personal_agent.context import ContextManager
-from personal_agent.engine import (
+from personal_agent.conversation.context.manager import ContextManager
+from personal_agent.conversation.loop.engine import (
     CAPABILITY_NOT_REGISTERED,
-    DEFAULT_MAX_STEPS,
-    DEFAULT_MAX_TOOL_CALLS,
-    EVENT_BUDGET_EXHAUSTED,
-    EVENT_MODEL_USAGE,
-    EVENT_TASK_COMPLETED,
-    EVENT_TASK_FAILED,
-    EVENT_TASK_STARTED,
-    EVENT_TOOL_CALLED,
-    EVENT_TOOL_RESULT,
     MODEL_CALL_FAILED,
     AgentEngine,
-    Budget,
-    now_occurred_at,
 )
-from personal_agent.host_channel import HostChannelClosed, HostRequestFailed
-from personal_agent.model_gateway import (
+from personal_agent.conversation.model.gateway import (
     ModelCallFailed,
     ModelUsage,
     Observation,
@@ -47,7 +35,23 @@ from personal_agent.protocol.models import (
     RunTaskCompleted,
     RunTaskFailed,
 )
-from personal_agent.scripted_model import ScriptedModel
+from personal_agent.shared.budget import (
+    DEFAULT_MAX_STEPS,
+    DEFAULT_MAX_TOOL_CALLS,
+    Budget,
+)
+from personal_agent.shared.events import (
+    EVENT_BUDGET_EXHAUSTED,
+    EVENT_MODEL_USAGE,
+    EVENT_TASK_COMPLETED,
+    EVENT_TASK_FAILED,
+    EVENT_TASK_STARTED,
+    EVENT_TOOL_CALLED,
+    EVENT_TOOL_RESULT,
+    now_occurred_at,
+)
+from personal_agent.shared.host_channel import HostChannelClosed, HostRequestFailed
+from personal_agent.testing.mock_model import ScriptedModel
 
 VISIBLE = ["filesystem_list", "read_document"]
 

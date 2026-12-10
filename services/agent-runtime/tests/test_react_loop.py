@@ -14,12 +14,13 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from personal_agent.context import ContextManager
+from personal_agent.conversation.context.manager import ContextManager
 from personal_agent.conversation.loop.fault_classifier import (
     FaultLayer,
     RetryVerdict,
     StreamWatchdog,
 )
+from personal_agent.conversation.loop.react_loop import ReActLoop, ReActOutcome
 from personal_agent.conversation.loop.recovery import (
     RecoveryLevel,
     RecoveryPathBreaker,
@@ -31,26 +32,23 @@ from personal_agent.conversation.loop.trajectory import (
 from personal_agent.conversation.model.gateway import (
     BatchToolCallDecision,
     ModelCallFailed,
+    StepCompleteDecision,
+    SummaryDecision,
+    ToolCallDecision,
     ToolCallItem,
 )
 from personal_agent.conversation.sidecar import (
     RejectionCircuitBreaker,
     StreamBarrier,
 )
-from personal_agent.engine import Budget
-from personal_agent.model_gateway import (
-    StepCompleteDecision,
-    SummaryDecision,
-    ToolCallDecision,
-)
 from personal_agent.protocol.models import (
     HostExecuteToolParams,
     HostExecuteToolResult,
     SidecarAssessment,
 )
-from personal_agent.react_loop import ReActLoop, ReActOutcome
-from personal_agent.scripted_model import ScriptedModel
+from personal_agent.shared.budget import Budget
 from personal_agent.shared.host_channel import HostRequestFailed
+from personal_agent.testing.mock_model import ScriptedModel
 
 VISIBLE = ["filesystem_list", "read_document"]
 

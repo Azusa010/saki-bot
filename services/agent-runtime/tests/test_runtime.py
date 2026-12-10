@@ -4,9 +4,10 @@ import subprocess
 import sys
 from pathlib import Path
 
-from personal_agent.live_model import LIVE_MODEL_ENV, LiveModel
-from personal_agent.model_gateway import SummaryDecision, ToolCallDecision
-from personal_agent.planning import PlanStep
+from personal_agent.conversation.model.gateway import SummaryDecision, ToolCallDecision
+from personal_agent.conversation.model.live_model import LIVE_MODEL_ENV, LiveModel
+from personal_agent.conversation.planning.planning import PlanStep
+from personal_agent.conversation.verification.summary import READ_DOCUMENT_CAPABILITY
 from personal_agent.protocol.models import (
     CapabilityDescriptor,
     HostExecuteToolResult,
@@ -21,8 +22,7 @@ from personal_agent.runtime import (
     handle_line,
     resolve_model_factory,
 )
-from personal_agent.scripted_model import ScriptedModel, load_script
-from personal_agent.summary import READ_DOCUMENT_CAPABILITY
+from personal_agent.testing.mock_model import ScriptedModel, load_script
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 FIXTURE_SCRIPT = REPO_ROOT / "tests" / "fixtures" / "scripts" / "golden-path.json"

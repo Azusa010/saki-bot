@@ -8,8 +8,8 @@ planner.py 计划生成
 from collections.abc import Sequence
 from typing import Protocol, runtime_checkable
 
-from personal_agent.model_gateway import ThinkingSink
-from personal_agent.planning import PlanStep, make_plan
+from personal_agent.conversation.model.gateway import ThinkingSink
+from personal_agent.conversation.planning.planning import PlanStep, make_plan
 from personal_agent.protocol.models import ProfileDto, Turn
 
 

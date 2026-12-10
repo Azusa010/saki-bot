@@ -94,6 +94,18 @@ EVENT_REPLAN_COMPLETED = "replan_completed"
 
 
 @dataclass
+class _LoopState:
+    """ReActLoop.run() 单次运行期可变状态。"""
+
+    goal: str
+    visible_capabilities: Sequence[str]
+    stop_on_step_complete: bool
+    steps_used: int = 0
+    tool_calls_used: int = 0
+    events: list[RunTaskEvent] = field(default_factory=list)
+
+
+@dataclass
 class ReActOutcome:
     """ReAct 循环的退出结果。不上协议，纯 Python 内部类型。"""
 
@@ -163,425 +175,457 @@ class ReActLoop:
         #   - Error codes: MODEL_CALL_FAILED, RUNTIME_CHANNEL_CLOSED (在 reason 中携带)
         #   - Test file: tests/test_react_loop.py
         """
-        steps_used: int = 0
-        tool_calls_used: int = 0
-        events: list[RunTaskEvent] = []
-        self._emit(events, EVENT_TASK_STARTED, {"goal": goal})
+        state = self._init_run_state(goal, visible_capabilities, stop_on_step_complete)
 
         while True:
             if (
-                steps_used >= self._budget.maxSteps
-                or tool_calls_used >= self._budget.maxToolCalls
+                state.steps_used >= self._budget.maxSteps
+                or state.tool_calls_used >= self._budget.maxToolCalls
             ):
-                reason = budget_exhausted_reason(
-                    steps_used, tool_calls_used, self._budget
+                return self._handle_step_budget_exhausted(state)
+
+            decision_or_outcome = self._decide_next_step(state)
+            if isinstance(decision_or_outcome, ReActOutcome):
+                return decision_or_outcome
+            decision = decision_or_outcome
+            state.steps_used += 1
+
+            if isinstance(decision, ToolCallDecision):
+                outcome = self._handle_single_tool_call(decision, state)
+                if outcome is not None:
+                    return outcome
+            elif isinstance(decision, BatchToolCallDecision):
+                outcome = self._handle_tool_calls_batch(decision, state)
+                if outcome is not None:
+                    return outcome
+            elif isinstance(decision, SummaryDecision):
+                return self._handle_summary_decision(decision, state)
+            elif isinstance(decision, StepCompleteDecision):
+                outcome = self._handle_step_complete_decision(decision, state)
+                if outcome is not None:
+                    return outcome
+            elif isinstance(decision, ReplanDecision):
+                return ReActOutcome(
+                    kind="replan",
+                    reason=decision.reason,
+                    steps_used=state.steps_used,
+                    tool_calls_used=state.tool_calls_used,
+                    events=state.events,
                 )
-                self._emit(
-                    events,
-                    EVENT_BUDGET_EXHAUSTED,
-                    {"steps": steps_used, "toolCalls": tool_calls_used},
+            else:
+                return self._fail(
+                    state.events,
+                    f"未知的模型决策类型: {type(decision)}",
+                    state.steps_used,
+                    state.tool_calls_used,
                 )
-                # 软着陆：预算尽后先给模型一次收尾总结的机会——拿得到成果就不算
-                # 失败；模型仍要调工具或收尾调用失败，才走硬停护栏。
-                final = self._budget_final_decision(goal)
-                if isinstance(final, SummaryDecision):
-                    steps_used += 1
-                    return self._finalize_summary(
-                        final, events, steps_used, tool_calls_used
-                    )
-                self._emit(events, EVENT_TASK_FAILED, {"reason": reason})
-                fault = classify_fault(reason)
+
+    def _init_run_state(
+        self,
+        goal: str,
+        visible_capabilities: Sequence[str],
+        stop_on_step_complete: bool,
+    ) -> _LoopState:
+        state = _LoopState(
+            goal=goal,
+            visible_capabilities=visible_capabilities,
+            stop_on_step_complete=stop_on_step_complete,
+        )
+        self._emit(state.events, EVENT_TASK_STARTED, {"goal": goal})
+        return state
+
+    def _handle_step_budget_exhausted(self, state: _LoopState) -> ReActOutcome:
+        reason = budget_exhausted_reason(
+            state.steps_used, state.tool_calls_used, self._budget
+        )
+        self._emit(
+            state.events,
+            EVENT_BUDGET_EXHAUSTED,
+            {"steps": state.steps_used, "toolCalls": state.tool_calls_used},
+        )
+        # 软着陆：预算尽后先给模型一次收尾总结的机会——拿得到成果就不算
+        # 失败；模型仍要调工具或收尾调用失败，才走硬停护栏。
+        final = self._budget_final_decision(state.goal)
+        if isinstance(final, SummaryDecision):
+            state.steps_used += 1
+            return self._finalize_summary(
+                final, state.events, state.steps_used, state.tool_calls_used
+            )
+        self._emit(state.events, EVENT_TASK_FAILED, {"reason": reason})
+        fault = classify_fault(reason)
+        plan = determine_recovery_plan(
+            fault=fault,
+            breaker=self._path_breaker,
+            is_background=self._is_background,
+        )
+        return ReActOutcome(
+            kind="budget_exhausted",
+            reason=reason,
+            steps_used=state.steps_used,
+            tool_calls_used=state.tool_calls_used,
+            events=state.events,
+            fault=fault,
+            recovery_plan=plan,
+        )
+
+    def _decide_next_step(self, state: _LoopState) -> ModelDecision | ReActOutcome:
+        sys.stderr.write(
+            f"\n[LOOP] === 步数 {state.steps_used + 1}/{self._budget.maxSteps}：进入模型决策 ===\n"
+        )
+        sys.stderr.flush()
+        try:
+            return self._decide_with_recovery(
+                state.goal,
+                state.visible_capabilities,
+                state.steps_used,
+                state.tool_calls_used,
+            )
+        except (DeathSpiralError, StreamStalledError, ScriptExhausted) as e:
+            return self._fail(
+                state.events,
+                str(e),
+                state.steps_used,
+                state.tool_calls_used,
+                fault_source=e,
+            )
+        except ModelCallFailed as e:
+            return self._fail(
+                state.events,
+                f"{MODEL_CALL_FAILED}: {e.reason}",
+                state.steps_used,
+                state.tool_calls_used,
+                fault_source=e,
+            )
+
+    def _check_sidecar_and_circuit_breaker(
+        self, call: ToolCallItem, state: _LoopState
+    ) -> tuple[ReActOutcome | None, Observation | None]:
+        gate_result = self._inspect_call(call, state.events, state.goal)
+        if gate_result.action == "halt":
+            return (
+                self._fail(
+                    state.events,
+                    gate_result.halt_reason or "Sidecar 安全门控终止任务",
+                    state.steps_used,
+                    state.tool_calls_used,
+                ),
+                None,
+            )
+        if gate_result.observation is not None:
+            return None, gate_result.observation
+        return None, None
+
+    def _record_synthetic_observation(
+        self, state: _LoopState, obs: Observation
+    ) -> None:
+        self._emit(
+            state.events,
+            EVENT_TOOL_RESULT,
+            {"callId": obs.callId, "capability": obs.capability, "ok": obs.ok},
+        )
+        self._context.record(obs)
+        state.tool_calls_used += 1
+
+    def _record_compacted_observation(
+        self, observation: Observation, events: list[RunTaskEvent]
+    ) -> None:
+        observation, raw_output_path = compact_and_persist_observation(
+            observation=observation,
+            sidecar_llm=self._sidecar_llm,
+        )
+        tool_result_payload: dict[str, Any] = {
+            "callId": observation.callId,
+            "capability": observation.capability,
+            "ok": observation.ok,
+        }
+        if raw_output_path is not None:
+            tool_result_payload["rawOutputPath"] = str(raw_output_path)
+            tool_result_payload["compacted"] = True
+        self._emit(events, EVENT_TOOL_RESULT, tool_result_payload)
+        self._context.record(observation)
+
+    def _execute_single_tool_with_recovery(
+        self, decision: ToolCallDecision, state: _LoopState
+    ) -> Observation | ReActOutcome:
+        try:
+            observation = self._execute(decision)
+            self._path_breaker.record_success("tool_self_heal")
+            return observation
+        except HostRequestFailed as e:
+            if not self._death_spiral.enter():
+                ds_err = DeathSpiralError(
+                    self._death_spiral.depth, self._death_spiral.max_depth
+                )
+                return self._fail(
+                    state.events,
+                    str(ds_err),
+                    state.steps_used,
+                    state.tool_calls_used,
+                    fault_source=ds_err,
+                )
+            try:
+                fault = classify_fault(e)
                 plan = determine_recovery_plan(
                     fault=fault,
                     breaker=self._path_breaker,
                     is_background=self._is_background,
                 )
-                return ReActOutcome(
-                    kind="budget_exhausted",
-                    reason=reason,
-                    steps_used=steps_used,
-                    tool_calls_used=tool_calls_used,
-                    events=events,
-                    fault=fault,
-                    recovery_plan=plan,
-                )
-
-            sys.stderr.write(
-                f"\n[LOOP] === 步数 {steps_used + 1}/{self._budget.maxSteps}：进入模型决策 ===\n"
-            )
-            sys.stderr.flush()
-            try:
-                decision = self._decide_with_recovery(
-                    goal, visible_capabilities, steps_used, tool_calls_used
-                )
-            except DeathSpiralError as e:
-                return self._fail(
-                    events, str(e), steps_used, tool_calls_used, fault_source=e
-                )
-            except StreamStalledError as e:
-                return self._fail(
-                    events, str(e), steps_used, tool_calls_used, fault_source=e
-                )
-            except ScriptExhausted as e:
-                return self._fail(
-                    events, str(e), steps_used, tool_calls_used, fault_source=e
-                )
-            except ModelCallFailed as e:
-                return self._fail(
-                    events,
-                    f"{MODEL_CALL_FAILED}: {e.reason}",
-                    steps_used,
-                    tool_calls_used,
-                    fault_source=e,
-                )
-
-            steps_used += 1
-
-            if isinstance(decision, ToolCallDecision):
-                decision = self._context.record_tool_call(decision)
-                self._emit(
-                    events,
-                    EVENT_TOOL_CALLED,
-                    {
-                        "callId": decision.callId,
-                        "capability": decision.capability,
-                        "arguments": decision.arguments,
-                    },
-                )
-
-                # 通用工具调用指纹检测：重复调用死循环拦截 (§2.2 B)
-                is_duplicate, duplicate_warning = self._tool_detector.check_and_record(
-                    decision.capability, decision.arguments
-                )
-                if is_duplicate:
-                    synthetic_obs = Observation(
+                if (
+                    plan.level == RecoveryLevel.LEVEL_2_DEGRADE
+                    and plan.action == "feed_observation"
+                ):
+                    log.warning(
+                        "触发 Level 2 工具错误回灌自纠正：%s", plan.reason
+                    )
+                    return Observation(
                         callId=decision.callId,
                         capability=decision.capability,
                         ok=False,
                         payload={
-                            "warning": "duplicate_call",
-                            "reason": duplicate_warning
-                            or "连续多次发起相同工具调用，操作已陷入停滞，请更换参数或推进作答。",
+                            "error": "tool_execution_error",
+                            "reason": str(e),
                         },
                         arguments=decision.arguments,
                     )
-                    self._emit(
-                        events,
-                        EVENT_TOOL_RESULT,
-                        {
-                            "callId": synthetic_obs.callId,
-                            "capability": synthetic_obs.capability,
-                            "ok": synthetic_obs.ok,
-                        },
-                    )
-                    self._context.record(synthetic_obs)
-                    tool_calls_used += 1
-                    continue
-
-                # 智能体化 RAG: 检索类能力连续死循环检测与反思拦截
-                if decision.capability in SEARCH_CAPABILITIES:
-                    query_arg = decision.arguments.get("query")
-                    if isinstance(query_arg, str) and query_arg.strip():
-                        is_loop, reflection = self._loop_detector.check_and_record(
-                            decision.capability, query_arg
-                        )
-                        if is_loop:
-                            synthetic_obs = Observation(
-                                callId=decision.callId,
-                                capability=decision.capability,
-                                ok=False,
-                                payload={
-                                    "warning": "query_loop_detected",
-                                    "reason": reflection
-                                    or "连续多次发起高度相似检索，请更换关键词或推进作答。",
-                                },
-                                arguments=decision.arguments,
-                            )
-                            self._emit(
-                                events,
-                                EVENT_TOOL_RESULT,
-                                {
-                                    "callId": synthetic_obs.callId,
-                                    "capability": synthetic_obs.capability,
-                                    "ok": synthetic_obs.ok,
-                                },
-                            )
-                            self._context.record(synthetic_obs)
-                            tool_calls_used += 1
-                            continue
-
-                gate_result = self._inspect_call(decision, events, goal)
-                if gate_result.action == "halt":
-                    return self._fail(
-                        events,
-                        gate_result.halt_reason or "Sidecar 安全门控终止任务",
-                        steps_used,
-                        tool_calls_used,
-                    )
-                if gate_result.observation is not None:
-                    obs = gate_result.observation
-                    self._emit(
-                        events,
-                        EVENT_TOOL_RESULT,
-                        {"callId": obs.callId, "capability": obs.capability, "ok": obs.ok},
-                    )
-                    self._context.record(obs)
-                    tool_calls_used += 1
-                    continue
-
-                try:
-                    observation = self._execute(decision)
-                    self._path_breaker.record_success("tool_self_heal")
-                except HostRequestFailed as e:
-                    if not self._death_spiral.enter():
-                        ds_err = DeathSpiralError(
-                            self._death_spiral.depth, self._death_spiral.max_depth
-                        )
-                        return self._fail(
-                            events,
-                            str(ds_err),
-                            steps_used,
-                            tool_calls_used,
-                            fault_source=ds_err,
-                        )
-                    try:
-                        fault = classify_fault(e)
-                        plan = determine_recovery_plan(
-                            fault=fault,
-                            breaker=self._path_breaker,
-                            is_background=self._is_background,
-                        )
-                        if (
-                            plan.level == RecoveryLevel.LEVEL_2_DEGRADE
-                            and plan.action == "feed_observation"
-                        ):
-                            log.warning(
-                                "触发 Level 2 工具错误回灌自纠正：%s", plan.reason
-                            )
-                            observation = Observation(
-                                callId=decision.callId,
-                                capability=decision.capability,
-                                ok=False,
-                                payload={
-                                    "error": "tool_execution_error",
-                                    "reason": str(e),
-                                },
-                                arguments=decision.arguments,
-                            )
-                        else:
-                            return self._fail(
-                                events,
-                                str(e),
-                                steps_used,
-                                tool_calls_used,
-                                fault_source=e,
-                                recovery_plan=plan,
-                            )
-                    finally:
-                        self._death_spiral.exit()
-                except HostChannelClosed as e:
-                    return self._fail(
-                        events,
-                        f"RUNTIME_CHANNEL_CLOSED: {e}",
-                        steps_used,
-                        tool_calls_used,
-                        fault_source=e,
-                    )
-                # Sidecar 超长工具输出动态压缩与本地临时文件落盘
-                observation, raw_output_path = compact_and_persist_observation(
-                    observation=observation,
-                    sidecar_llm=self._sidecar_llm,
-                )
-
-                tool_result_payload = {
-                    "callId": observation.callId,
-                    "capability": observation.capability,
-                    "ok": observation.ok,
-                }
-                if raw_output_path is not None:
-                    tool_result_payload["rawOutputPath"] = str(raw_output_path)
-                    tool_result_payload["compacted"] = True
-
-                self._emit(
-                    events,
-                    EVENT_TOOL_RESULT,
-                    tool_result_payload,
-                )
-                self._context.record(observation)
-                tool_calls_used += 1
-
-            elif isinstance(decision, BatchToolCallDecision):
-                calls_to_execute: list[ToolCallItem] = []
-                synth_obs_map: dict[str, Observation] = {}
-                recorded_calls = []
-                for proposed_call in decision.calls:
-                    call = self._context.record_tool_call(proposed_call)
-                    recorded_calls.append(call)
-                    self._emit(
-                        events,
-                        EVENT_TOOL_CALLED,
-                        {
-                            "callId": call.callId,
-                            "capability": call.capability,
-                            "arguments": call.arguments,
-                        },
-                    )
-                    #  工具批调用，指纹检测防止死循环
-                    is_duplicate, duplicate_warning = (
-                        self._tool_detector.check_and_record(
-                            call.capability, call.arguments
-                        )
-                    )
-                    if is_duplicate:
-                        synth_obs_map[call.callId] = Observation(
-                            callId=call.callId,
-                            capability=call.capability,
-                            ok=False,
-                            payload={
-                                "warning": "duplicate_call",
-                                "reason": duplicate_warning
-                                or "连续多次发起相同工具调用，操作已陷入停滞，请更换参数或推进作答。",
-                            },
-                            arguments=call.arguments,
-                        )
-                    elif (
-                        tool_calls_used + len(calls_to_execute)
-                        >= self._budget.maxToolCalls
-                    ):
-                        # 预算 clamp：批量调用不得越过 maxToolCalls，超出的以合成观察
-                        # 告知模型「未执行」，保证 tool_calls_used 恒不超过上限。
-                        synth_obs_map[call.callId] = Observation(
-                            callId=call.callId,
-                            capability=call.capability,
-                            ok=False,
-                            payload={
-                                "warning": "budget_exhausted",
-                                "reason": "本轮工具调用预算已用完，该调用未执行。",
-                            },
-                            arguments=call.arguments,
-                        )
-                    else:
-                        gate_result = self._inspect_call(call, events, goal)
-                        if gate_result.action == "halt":
-                            return self._fail(
-                                events,
-                                gate_result.halt_reason or "Sidecar 安全门控终止任务",
-                                steps_used,
-                                tool_calls_used,
-                            )
-                        if gate_result.observation is not None:
-                            synth_obs_map[call.callId] = gate_result.observation
-                        else:
-                            calls_to_execute.append(call)
-                real_observations = (
-                    execute_tool_calls_batched(
-                        calls=calls_to_execute,
-                        execute_single_fn=self._execute,
-                    )
-                    if calls_to_execute
-                    else []
-                )
-                real_obs_map = {obs.callId: obs for obs in real_observations}
-                for call in recorded_calls:
-                    obs = synth_obs_map.get(call.callId) or real_obs_map.get(
-                        call.callId
-                    )
-                    if obs is None:
-                        continue
-                    observation, raw_output_path = compact_and_persist_observation(
-                        observation=obs,
-                        sidecar_llm=self._sidecar_llm,
-                    )
-                    tool_result_payload = {
-                        "callId": observation.callId,
-                        "capability": observation.capability,
-                        "ok": observation.ok,
-                    }
-                    if raw_output_path is not None:
-                        tool_result_payload["rawOutputPath"] = str(raw_output_path)
-                        tool_result_payload["compacted"] = True
-                    self._emit(
-                        events,
-                        EVENT_TOOL_RESULT,
-                        tool_result_payload,
-                    )
-                    self._context.record(observation)
-                tool_calls_used += len(calls_to_execute)
-            elif isinstance(decision, SummaryDecision):
-                return self._finalize_summary(
-                    decision, events, steps_used, tool_calls_used
-                )
-
-            elif isinstance(decision, StepCompleteDecision):
-                current_step = self._context.current_step
-                if (
-                    current_step is not None
-                    and current_step.capability is not None
-                    and tool_calls_used == 0
-                ):
-                    log.warning(
-                        "模型在尚未执行指定能力 %s 的情况下过早请求完成步骤，注入纠偏提示",
-                        current_step.capability,
-                    )
-                    sys.stderr.write(
-                        f"[LOOP] !!! 拦截过早 step_complete：步骤要求执行 {current_step.capability}，注入纠偏并重新决策\n"
-                    )
-                    sys.stderr.flush()
-                    correction_obs = Observation(
-                        callId=f"step-guard-{steps_used}",
-                        capability=current_step.capability,
-                        ok=False,
-                        payload={
-                            "error": "step_incomplete",
-                            "reason": f"当前步骤指定了必须执行的能力 {current_step.capability}，本步骤尚未发起调用，请先发起工具调用执行本步骤。",
-                        },
-                        arguments={},
-                    )
-                    self._context.record(correction_obs)
-                    continue
-
-                if stop_on_step_complete:
-                    self._emit(
-                        events,
-                        EVENT_STEP_COMPLETED,
-                        {"result": decision.result},
-                    )
-                    return ReActOutcome(
-                        kind="step_done",
-                        reply=decision.result,
-                        steps_used=steps_used,
-                        tool_calls_used=tool_calls_used,
-                        events=events,
-                    )
-                self._emit(
-                    events,
-                    EVENT_TASK_COMPLETED,
-                    {"reply": decision.result, "factCount": 0, "facts": []},
-                )
-                return ReActOutcome(
-                    kind="completed",
-                    reply=decision.result,
-                    facts=[],
-                    steps_used=steps_used,
-                    tool_calls_used=tool_calls_used,
-                    events=events,
-                )
-            elif isinstance(decision, ReplanDecision):
-                return ReActOutcome(
-                    kind="replan",
-                    reason=decision.reason,
-                    steps_used=steps_used,
-                    tool_calls_used=tool_calls_used,
-                    events=events,
-                )
-
-            else:
                 return self._fail(
-                    events,
-                    f"未知的模型决策类型: {type(decision)}",
-                    steps_used,
-                    tool_calls_used,
+                    state.events,
+                    str(e),
+                    state.steps_used,
+                    state.tool_calls_used,
+                    fault_source=e,
+                    recovery_plan=plan,
                 )
+            finally:
+                self._death_spiral.exit()
+        except HostChannelClosed as e:
+            return self._fail(
+                state.events,
+                f"RUNTIME_CHANNEL_CLOSED: {e}",
+                state.steps_used,
+                state.tool_calls_used,
+                fault_source=e,
+            )
+
+    def _handle_single_tool_call(
+        self, decision: ToolCallDecision, state: _LoopState
+    ) -> ReActOutcome | None:
+        decision = self._context.record_tool_call(decision)
+        self._emit(
+            state.events,
+            EVENT_TOOL_CALLED,
+            {
+                "callId": decision.callId,
+                "capability": decision.capability,
+                "arguments": decision.arguments,
+            },
+        )
+
+        # 通用工具调用指纹检测：重复调用死循环拦截 (§2.2 B)
+        is_duplicate, duplicate_warning = self._tool_detector.check_and_record(
+            decision.capability, decision.arguments
+        )
+        if is_duplicate:
+            self._record_synthetic_observation(
+                state,
+                Observation(
+                    callId=decision.callId,
+                    capability=decision.capability,
+                    ok=False,
+                    payload={
+                        "warning": "duplicate_call",
+                        "reason": duplicate_warning
+                        or "连续多次发起相同工具调用，操作已陷入停滞，请更换参数或推进作答。",
+                    },
+                    arguments=decision.arguments,
+                ),
+            )
+            return None
+
+        # 智能体化 RAG: 检索类能力连续死循环检测与反思拦截
+        if decision.capability in SEARCH_CAPABILITIES:
+            query_arg = decision.arguments.get("query")
+            if isinstance(query_arg, str) and query_arg.strip():
+                is_loop, reflection = self._loop_detector.check_and_record(
+                    decision.capability, query_arg
+                )
+                if is_loop:
+                    self._record_synthetic_observation(
+                        state,
+                        Observation(
+                            callId=decision.callId,
+                            capability=decision.capability,
+                            ok=False,
+                            payload={
+                                "warning": "query_loop_detected",
+                                "reason": reflection
+                                or "连续多次发起高度相似检索，请更换关键词或推进作答。",
+                            },
+                            arguments=decision.arguments,
+                        ),
+                    )
+                    return None
+
+        halt_outcome, gate_obs = self._check_sidecar_and_circuit_breaker(
+            decision, state
+        )
+        if halt_outcome is not None:
+            return halt_outcome
+        if gate_obs is not None:
+            self._record_synthetic_observation(state, gate_obs)
+            return None
+
+        exec_result = self._execute_single_tool_with_recovery(decision, state)
+        if isinstance(exec_result, ReActOutcome):
+            return exec_result
+
+        self._record_compacted_observation(exec_result, state.events)
+        state.tool_calls_used += 1
+        return None
+
+    def _execute_single_or_parallel_tools(
+        self, calls_to_execute: list[ToolCallItem]
+    ) -> list[Observation]:
+        if not calls_to_execute:
+            return []
+        return execute_tool_calls_batched(
+            calls=calls_to_execute,
+            execute_single_fn=self._execute,
+        )
+
+    def _handle_tool_calls_batch(
+        self, decision: BatchToolCallDecision, state: _LoopState
+    ) -> ReActOutcome | None:
+        calls_to_execute: list[ToolCallItem] = []
+        synth_obs_map: dict[str, Observation] = {}
+        recorded_calls = []
+        for proposed_call in decision.calls:
+            call = self._context.record_tool_call(proposed_call)
+            recorded_calls.append(call)
+            self._emit(
+                state.events,
+                EVENT_TOOL_CALLED,
+                {
+                    "callId": call.callId,
+                    "capability": call.capability,
+                    "arguments": call.arguments,
+                },
+            )
+            # 工具批调用，指纹检测防止死循环
+            is_duplicate, duplicate_warning = self._tool_detector.check_and_record(
+                call.capability, call.arguments
+            )
+            if is_duplicate:
+                synth_obs_map[call.callId] = Observation(
+                    callId=call.callId,
+                    capability=call.capability,
+                    ok=False,
+                    payload={
+                        "warning": "duplicate_call",
+                        "reason": duplicate_warning
+                        or "连续多次发起相同工具调用，操作已陷入停滞，请更换参数或推进作答。",
+                    },
+                    arguments=call.arguments,
+                )
+            elif (
+                state.tool_calls_used + len(calls_to_execute)
+                >= self._budget.maxToolCalls
+            ):
+                # 预算 clamp：批量调用不得越过 maxToolCalls，超出的以合成观察
+                # 告知模型「未执行」，保证 tool_calls_used 恒不超过上限。
+                synth_obs_map[call.callId] = Observation(
+                    callId=call.callId,
+                    capability=call.capability,
+                    ok=False,
+                    payload={
+                        "warning": "budget_exhausted",
+                        "reason": "本轮工具调用预算已用完，该调用未执行。",
+                    },
+                    arguments=call.arguments,
+                )
+            else:
+                halt_outcome, gate_obs = self._check_sidecar_and_circuit_breaker(
+                    call, state
+                )
+                if halt_outcome is not None:
+                    return halt_outcome
+                if gate_obs is not None:
+                    synth_obs_map[call.callId] = gate_obs
+                else:
+                    calls_to_execute.append(call)
+
+        real_observations = self._execute_single_or_parallel_tools(calls_to_execute)
+        real_obs_map = {obs.callId: obs for obs in real_observations}
+        for call in recorded_calls:
+            obs = synth_obs_map.get(call.callId) or real_obs_map.get(call.callId)
+            if obs is None:
+                continue
+            self._record_compacted_observation(obs, state.events)
+        state.tool_calls_used += len(calls_to_execute)
+        return None
+
+    def _handle_summary_decision(
+        self, decision: SummaryDecision, state: _LoopState
+    ) -> ReActOutcome:
+        return self._finalize_summary(
+            decision, state.events, state.steps_used, state.tool_calls_used
+        )
+
+    def _handle_step_complete_decision(
+        self, decision: StepCompleteDecision, state: _LoopState
+    ) -> ReActOutcome | None:
+        current_step = self._context.current_step
+        if (
+            current_step is not None
+            and current_step.capability is not None
+            and state.tool_calls_used == 0
+        ):
+            log.warning(
+                "模型在尚未执行指定能力 %s 的情况下过早请求完成步骤，注入纠偏提示",
+                current_step.capability,
+            )
+            sys.stderr.write(
+                f"[LOOP] !!! 拦截过早 step_complete：步骤要求执行 {current_step.capability}，注入纠偏并重新决策\n"
+            )
+            sys.stderr.flush()
+            correction_obs = Observation(
+                callId=f"step-guard-{state.steps_used}",
+                capability=current_step.capability,
+                ok=False,
+                payload={
+                    "error": "step_incomplete",
+                    "reason": f"当前步骤指定了必须执行的能力 {current_step.capability}，本步骤尚未发起调用，请先发起工具调用执行本步骤。",
+                },
+                arguments={},
+            )
+            self._context.record(correction_obs)
+            return None
+
+        if state.stop_on_step_complete:
+            self._emit(
+                state.events,
+                EVENT_STEP_COMPLETED,
+                {"result": decision.result},
+            )
+            return ReActOutcome(
+                kind="step_done",
+                reply=decision.result,
+                steps_used=state.steps_used,
+                tool_calls_used=state.tool_calls_used,
+                events=state.events,
+            )
+        self._emit(
+            state.events,
+            EVENT_TASK_COMPLETED,
+            {"reply": decision.result, "factCount": 0, "facts": []},
+        )
+        return ReActOutcome(
+            kind="completed",
+            reply=decision.result,
+            facts=[],
+            steps_used=state.steps_used,
+            tool_calls_used=state.tool_calls_used,
+            events=state.events,
+        )
 
     def _fail(
         self,

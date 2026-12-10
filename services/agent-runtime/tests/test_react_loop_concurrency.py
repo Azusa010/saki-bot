@@ -11,7 +11,7 @@ import threading
 import time
 from typing import Any
 
-from personal_agent.context import ContextManager
+from personal_agent.conversation.context.manager import ContextManager
 from personal_agent.conversation.loop.concurrency import (
     clear_registered_capabilities,
     execute_tool_calls_batched,
@@ -20,8 +20,7 @@ from personal_agent.conversation.loop.concurrency import (
     register_capabilities,
 )
 from personal_agent.conversation.loop.react_loop import ReActLoop, ReActOutcome
-from personal_agent.engine import Budget
-from personal_agent.model_gateway import (
+from personal_agent.conversation.model.gateway import (
     BatchToolCallDecision,
     Observation,
     SummaryDecision,
@@ -32,7 +31,8 @@ from personal_agent.protocol.models import (
     HostExecuteToolParams,
     HostExecuteToolResult,
 )
-from personal_agent.scripted_model import ScriptedModel
+from personal_agent.shared.budget import Budget
+from personal_agent.testing.mock_model import ScriptedModel
 
 SAMPLE_DESCRIPTORS = [
     CapabilityDescriptor(name="file_read", kind="READ", description="read file"),

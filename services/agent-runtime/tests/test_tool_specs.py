@@ -2,13 +2,13 @@
 
 from typing import get_args
 
+from personal_agent.conversation.model.gateway import ModelContext
 from personal_agent.conversation.model.live_model import (
     TOOL_SCHEMAS,
     TOOL_SPECS,
     render_input,
 )
 from personal_agent.conversation.model.live_planner import render_plan_input
-from personal_agent.model_gateway import ModelContext
 from personal_agent.protocol.models import CapabilityId
 
 

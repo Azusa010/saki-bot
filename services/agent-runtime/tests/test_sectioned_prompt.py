@@ -6,15 +6,12 @@ validation, and dictionary-like manipulation.
 
 import pytest
 
-from personal_agent.context import (
-    DEFAULT_SECTION_ORDER as COMPAT_SECTION_ORDER,
-)
-from personal_agent.context import (
-    SectionedSystemPrompt as CompatSectionedPrompt,
-)
 from personal_agent.conversation.context import (
     DEFAULT_SECTION_ORDER,
     SectionedSystemPrompt,
+)
+from personal_agent.conversation.context.sectioned_prompt import (
+    DEFAULT_SECTION_ORDER as DIRECT_SECTION_ORDER,
 )
 from personal_agent.conversation.context.sectioned_prompt import (
     SectionedSystemPrompt as DirectSectionedPrompt,
@@ -23,9 +20,8 @@ from personal_agent.conversation.context.sectioned_prompt import (
 
 def test_sectioned_prompt_imports_and_aliases():
     """验证所有导出路径的一致性与正确性。"""
-    assert SectionedSystemPrompt is CompatSectionedPrompt
     assert SectionedSystemPrompt is DirectSectionedPrompt
-    assert DEFAULT_SECTION_ORDER == COMPAT_SECTION_ORDER
+    assert DEFAULT_SECTION_ORDER == DIRECT_SECTION_ORDER
     assert "preamble" in DEFAULT_SECTION_ORDER
     assert "environment" == DEFAULT_SECTION_ORDER[-1]
 

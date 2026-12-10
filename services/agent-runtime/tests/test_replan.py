@@ -7,14 +7,14 @@
 4. 缺失 Planner 边界：未配置 Planner 时触发 replan 正确收场为 failed。
 """
 
-from personal_agent.engine import Budget
-from personal_agent.model_gateway import (
+from personal_agent.conversation.loop.strategy import PlanAndExecuteStrategy
+from personal_agent.conversation.model.gateway import (
     ReplanDecision,
     StepCompleteDecision,
     SummaryDecision,
     ToolCallDecision,
 )
-from personal_agent.planning import PlanStep
+from personal_agent.conversation.planning.planning import PlanStep
 from personal_agent.protocol.models import (
     HostExecuteToolParams,
     HostExecuteToolResult,
@@ -22,12 +22,12 @@ from personal_agent.protocol.models import (
     RunTaskCompleted,
     RunTaskFailed,
 )
-from personal_agent.react_loop import (
+from personal_agent.shared.budget import Budget
+from personal_agent.shared.events import (
     EVENT_REPLAN_COMPLETED,
     EVENT_REPLAN_REQUESTED,
 )
-from personal_agent.scripted_model import ScriptedModel
-from personal_agent.strategy import PlanAndExecuteStrategy
+from personal_agent.testing.mock_model import ScriptedModel
 
 VISIBLE = ["filesystem_list", "read_document"]
 

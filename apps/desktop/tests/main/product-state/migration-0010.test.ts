@@ -24,7 +24,9 @@ describe('Migration 0010: create-bots', () => {
     expect(version).toBeGreaterThanOrEqual(10)
 
     // 验证 bots 表结构与默认 3 个内置伴侣
-    const rows = db.prepare('SELECT id, name, avatar, persona, description, is_default FROM bots ORDER BY id').all() as Array<{
+    const rows = db
+      .prepare('SELECT id, name, avatar, persona, description, is_default FROM bots ORDER BY id')
+      .all() as Array<{
       id: string
       name: string
       avatar: string
@@ -59,10 +61,14 @@ describe('Migration 0010: create-bots', () => {
     migrate(db)
 
     expect(() => {
-      db!.prepare(`
+      db!
+        .prepare(
+          `
         INSERT INTO bots (id, name, avatar, persona, description, is_default, created_at, updated_at)
         VALUES ('bot-invalid', '非法测试', '❌', '人设', '描述', 2, '2026-10-13T00:00:00.000Z', '2026-10-13T00:00:00.000Z')
-      `).run()
+      `
+        )
+        .run()
     }).toThrow(/CHECK constraint failed/)
   })
 
@@ -70,7 +76,9 @@ describe('Migration 0010: create-bots', () => {
     db = openProductState(MEMORY_DB)
     migrate(db)
 
-    const convRows = db.prepare('SELECT id, bot_id, title FROM conversations WHERE bot_id IS NOT NULL').all() as Array<{
+    const convRows = db
+      .prepare('SELECT id, bot_id, title FROM conversations WHERE bot_id IS NOT NULL')
+      .all() as Array<{
       id: string
       bot_id: string
       title: string
@@ -107,7 +115,9 @@ describe('Migration 0010: create-bots', () => {
     // 执行 M0010
     M0010_CREATE_BOTS.up(db)
 
-    const row = db.prepare('SELECT id, bot_id FROM conversations WHERE id = ?').get('legacy-c1') as {
+    const row = db
+      .prepare('SELECT id, bot_id FROM conversations WHERE id = ?')
+      .get('legacy-c1') as {
       id: string
       bot_id: string
     }
@@ -127,7 +137,7 @@ describe('默认 Bot 品牌升级', () => {
       UPDATE conversations SET title = '已有会话' WHERE id = 'c-bot-default';
     `)
 
-    expect(migrate(db)).toEqual([11, 12, 13])
+    expect(migrate(db)).toEqual([11, 12, 13, 14])
     expect(db.prepare("SELECT name, persona FROM bots WHERE id = 'bot-default'").get()).toEqual({
       name: 'saki-bot',
       persona: '我的自定义人设'
@@ -146,7 +156,7 @@ describe('默认 Bot 品牌升级', () => {
     migrate(db, migrationsThroughV10)
     db.exec("UPDATE bots SET name = '我的助手' WHERE id = 'bot-default'")
 
-    expect(migrate(db)).toEqual([11, 12, 13])
+    expect(migrate(db)).toEqual([11, 12, 13, 14])
     expect(db.prepare("SELECT name FROM bots WHERE id = 'bot-default'").get()).toEqual({
       name: '我的助手'
     })

@@ -4,14 +4,18 @@ import json
 
 import pytest
 
-from personal_agent.model_gateway import (
+from personal_agent.conversation.model.gateway import (
     ModelContext,
     ModelGateway,
     ScriptExhausted,
     SummaryDecision,
     ToolCallDecision,
 )
-from personal_agent.scripted_model import ScriptedModel, ScriptLoadError, load_script
+from personal_agent.testing.mock_model import (
+    ScriptedModel,
+    ScriptLoadError,
+    load_script,
+)
 
 
 def golden_path() -> list:

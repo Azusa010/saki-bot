@@ -30,6 +30,7 @@ from personal_agent.conversation.ledger import (
     LedgerGuard,
     MainEventLedger,
 )
+from personal_agent.conversation.loop.strategy import DynamicLedgerStrategy
 from personal_agent.conversation.model.gateway import (
     ModelContext,
     ModelDecision,
@@ -45,14 +46,13 @@ from personal_agent.conversation.windows import (
     SlidingWindowLedger,
     WindowConfig,
 )
-from personal_agent.engine import Budget
 from personal_agent.protocol.models import (
     HostExecuteToolParams,
     HostExecuteToolResult,
     PlanStepDto,
     RunTaskCompleted,
 )
-from personal_agent.strategy import DynamicLedgerStrategy
+from personal_agent.shared.budget import Budget
 
 
 class MockSotaChannel:

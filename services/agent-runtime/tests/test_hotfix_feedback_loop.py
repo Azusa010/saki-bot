@@ -17,17 +17,17 @@ test_hotfix_feedback_loop.py
 
 from typing import Any
 
-from personal_agent.context import ContextManager
+from personal_agent.conversation.context.manager import ContextManager
 from personal_agent.conversation.loop.concurrency import register_capabilities
-from personal_agent.engine import Budget
-from personal_agent.model_gateway import SummaryDecision, ToolCallDecision
+from personal_agent.conversation.loop.react_loop import ReActLoop
+from personal_agent.conversation.model.gateway import SummaryDecision, ToolCallDecision
 from personal_agent.protocol.models import (
     CapabilityDescriptor,
     HostExecuteToolParams,
     HostExecuteToolResult,
 )
-from personal_agent.react_loop import ReActLoop
-from personal_agent.scripted_model import ScriptedModel
+from personal_agent.shared.budget import Budget
+from personal_agent.testing.mock_model import ScriptedModel
 
 HOTFIX_CAPABILITIES = [
     CapabilityDescriptor(name="code_interpreter", kind="WRITE", description="沙盒运行 Python 代码"),

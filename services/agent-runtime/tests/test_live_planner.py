@@ -5,15 +5,15 @@ from typing import Any
 
 import pytest
 
-from personal_agent.live_model import compose_instructions
-from personal_agent.live_planner import (
+from personal_agent.conversation.model.gateway import ModelCallFailed
+from personal_agent.conversation.model.live_model import compose_instructions
+from personal_agent.conversation.model.live_planner import (
     PLAN_OUTPUT_ADAPTER,
     PLANNER_INSTRUCTIONS,
     LivePlanner,
     clean_plan,
     render_plan_input,
 )
-from personal_agent.model_gateway import ModelCallFailed
 from personal_agent.protocol.models import ProfileDto, Turn
 
 VISIBLE = [

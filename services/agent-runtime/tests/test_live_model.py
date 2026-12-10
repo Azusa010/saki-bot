@@ -15,9 +15,18 @@ from unittest.mock import Mock
 
 import pytest
 
-from personal_agent.context import ContextManager
-from personal_agent.engine import Budget
-from personal_agent.live_model import (
+from personal_agent.conversation.context.manager import ContextManager
+from personal_agent.conversation.loop.react_loop import ReActLoop
+from personal_agent.conversation.model.gateway import (
+    ModelCallFailed,
+    ModelContext,
+    Observation,
+    ReplanDecision,
+    StepCompleteDecision,
+    SummaryDecision,
+    ToolCallDecision,
+)
+from personal_agent.conversation.model.live_model import (
     DECISION_SCHEMA,
     FINISH_TASK_SCHEMA,
     FINISH_TASK_TOOL_NAME,
@@ -31,15 +40,6 @@ from personal_agent.live_model import (
     render_input,
     render_messages,
 )
-from personal_agent.model_gateway import (
-    ModelCallFailed,
-    ModelContext,
-    Observation,
-    ReplanDecision,
-    StepCompleteDecision,
-    SummaryDecision,
-    ToolCallDecision,
-)
 from personal_agent.protocol.models import (
     CapabilityId,
     HostExecuteToolResult,
@@ -47,7 +47,7 @@ from personal_agent.protocol.models import (
     ProfileDto,
     Turn,
 )
-from personal_agent.react_loop import ReActLoop
+from personal_agent.shared.budget import Budget
 
 VISIBLE = ["filesystem_list", "read_document"]
 

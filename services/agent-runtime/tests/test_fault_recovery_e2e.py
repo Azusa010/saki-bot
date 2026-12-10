@@ -8,8 +8,9 @@ test_fault_recovery_e2e.py
 4. 工具指纹死循环调用检测与轨迹配对完整性保证
 """
 
-from personal_agent.context import ContextManager
+from personal_agent.conversation.context.manager import ContextManager
 from personal_agent.conversation.loop.fault_classifier import FaultLayer, RetryVerdict
+from personal_agent.conversation.loop.react_loop import ReActLoop
 from personal_agent.conversation.loop.recovery import (
     RecoveryLevel,
     RecoveryPathBreaker,
@@ -18,13 +19,15 @@ from personal_agent.conversation.loop.trajectory import (
     DeathSpiralProtector,
     ToolFingerprintDetector,
 )
-from personal_agent.conversation.model.gateway import ModelCallFailed
-from personal_agent.engine import Budget
-from personal_agent.model_gateway import SummaryDecision, ToolCallDecision
+from personal_agent.conversation.model.gateway import (
+    ModelCallFailed,
+    SummaryDecision,
+    ToolCallDecision,
+)
 from personal_agent.protocol.models import HostExecuteToolParams, HostExecuteToolResult
-from personal_agent.react_loop import ReActLoop
-from personal_agent.scripted_model import ScriptedModel
+from personal_agent.shared.budget import Budget
 from personal_agent.shared.host_channel import HostRequestFailed
+from personal_agent.testing.mock_model import ScriptedModel
 
 VISIBLE_CAPABILITIES = ["filesystem_list", "file_read", "file_write"]
 

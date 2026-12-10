@@ -19,6 +19,7 @@ from personal_agent.conversation.loop.fault_classifier import (
     StreamStalledError,
     classify_fault,
 )
+from personal_agent.conversation.loop.react_loop import ReActLoop
 from personal_agent.conversation.loop.recovery import (
     RecoveryLevel,
     RecoveryPathBreaker,
@@ -36,13 +37,12 @@ from personal_agent.conversation.model.gateway import (
     ToolCallItem,
 )
 from personal_agent.conversation.sidecar.llm_client import SidecarCompactedObservation
-from personal_agent.engine import Budget
 from personal_agent.protocol.models import (
     HostExecuteToolParams,
     HostExecuteToolResult,
 )
-from personal_agent.react_loop import ReActLoop
-from personal_agent.scripted_model import ScriptedModel
+from personal_agent.shared.budget import Budget
+from personal_agent.testing.mock_model import ScriptedModel
 
 VISIBLE = ["file_read", "file_write", "terminal_execute"]
 

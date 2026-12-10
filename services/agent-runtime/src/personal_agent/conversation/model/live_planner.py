@@ -30,7 +30,7 @@ from personal_agent.conversation.model.live_model import (
     TOOL_SPECS,
     compose_instructions,
 )
-from personal_agent.planning import PlanStep
+from personal_agent.conversation.planning.planning import PlanStep
 from personal_agent.protocol.models import ProfileDto, Turn
 from personal_agent.shared import emit_thinking_chunks
 

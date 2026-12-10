@@ -8,9 +8,8 @@ from uuid import UUID
 
 import pytest
 
-from personal_agent.model_gateway import Observation
-from personal_agent.protocol.models import SummaryFact
-from personal_agent.summary import (
+from personal_agent.conversation.model.gateway import Observation
+from personal_agent.conversation.verification.summary import (
     READ_DOCUMENT_CAPABILITY,
     RetrievedEvidence,
     SummaryRejected,
@@ -18,6 +17,7 @@ from personal_agent.summary import (
     collect_retrieved_evidence,
     verify_summary,
 )
+from personal_agent.protocol.models import SummaryFact
 
 
 def obs(capability=READ_DOCUMENT_CAPABILITY, ok=True, payload=None):

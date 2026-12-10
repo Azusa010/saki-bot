@@ -2,8 +2,8 @@
 
 import pytest
 
-from personal_agent.planner import DeterministicPlanner, Planner
-from personal_agent.planning import PlanError, make_plan
+from personal_agent.conversation.planning.planner import DeterministicPlanner, Planner
+from personal_agent.conversation.planning.planning import PlanError, make_plan
 from personal_agent.protocol.models import Turn
 
 FULL = [

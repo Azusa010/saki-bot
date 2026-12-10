@@ -11,15 +11,21 @@
 
 from unittest.mock import MagicMock
 
-from personal_agent.conversation.sidecar import (
-    RejectionCircuitBreaker,
-    StreamBarrier,
+from personal_agent.conversation.loop.strategy import (
+    AgentStrategy,
+    ClassicStrategy,
+    DynamicLedgerStrategy,
+    PlanAndExecuteStrategy,
+    ReActStrategy,
 )
-from personal_agent.engine import Budget
-from personal_agent.model_gateway import (
+from personal_agent.conversation.model.gateway import (
     StepCompleteDecision,
     SummaryDecision,
     ToolCallDecision,
+)
+from personal_agent.conversation.sidecar import (
+    RejectionCircuitBreaker,
+    StreamBarrier,
 )
 from personal_agent.protocol.models import (
     CapabilityDescriptor,
@@ -39,13 +45,8 @@ from personal_agent.runtime import (
     handle_run_task,
     resolve_strategy,
 )
-from personal_agent.scripted_model import ScriptedModel
-from personal_agent.strategy import (
-    AgentStrategy,
-    ClassicStrategy,
-    PlanAndExecuteStrategy,
-    ReActStrategy,
-)
+from personal_agent.shared.budget import Budget
+from personal_agent.testing.mock_model import ScriptedModel
 
 VISIBLE = ["filesystem_list", "read_document"]
 
@@ -84,7 +85,6 @@ def test_strategies_implement_agent_strategy_protocol():
     assert isinstance(ClassicStrategy(), AgentStrategy)
     assert isinstance(ReActStrategy(), AgentStrategy)
     assert isinstance(PlanAndExecuteStrategy(), AgentStrategy)
-    from personal_agent.strategy import DynamicLedgerStrategy
     assert isinstance(DynamicLedgerStrategy(), AgentStrategy)
 
 
@@ -102,7 +102,6 @@ def test_resolve_strategy_env_routing(monkeypatch):
 
     # 3. 无剧本 + STRATEGY_ENV=dynamic_ledger -> DynamicLedgerStrategy
     monkeypatch.setenv(STRATEGY_ENV, "dynamic_ledger")
-    from personal_agent.strategy import DynamicLedgerStrategy
     assert isinstance(resolve_strategy(), DynamicLedgerStrategy)
 
     # 4. 无剧本 + STRATEGY_ENV=plan_execute -> PlanAndExecuteStrategy

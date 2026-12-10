@@ -1,6 +1,6 @@
 import type { PdfEntry } from '@personal-agent/protocol'
 import type { IndexedPdfEntry } from '../../shared/ipc-contract'
-import type { SqliteDatabase } from './database'
+import type { SqliteDatabase } from '../product-state/database'
 
 interface DbRow {
   absolute_path: string

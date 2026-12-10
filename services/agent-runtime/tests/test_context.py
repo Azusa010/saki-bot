@@ -8,14 +8,14 @@
 
 import pytest
 
-from personal_agent.context import (
+from personal_agent.conversation.context.manager import (
     DEFAULT_MAX_CHARS_PER_STRING,
     TRUNCATABLE_KEYS,
     TRUNCATION_MARKER,
     ContextManager,
     truncate_strings,
 )
-from personal_agent.model_gateway import Observation
+from personal_agent.conversation.model.gateway import Observation
 from personal_agent.protocol.models import PlanStepDto, Turn
 
 

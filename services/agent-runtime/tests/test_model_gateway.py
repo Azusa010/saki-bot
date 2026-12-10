@@ -3,7 +3,7 @@
 import pytest
 from pydantic import TypeAdapter, ValidationError
 
-from personal_agent.model_gateway import (
+from personal_agent.conversation.model.gateway import (
     ModelContext,
     ModelDecision,
     ModelGateway,

@@ -9,13 +9,14 @@ import {
 import { groupRecords, type LogGroup } from './aggregator'
 import { OBSERVABILITY_ERROR_CODE } from './error-code'
 import { parseLogDay } from './log-paths'
+import { IPC_INVOKE_CHANNELS } from '../../shared/ipc-channels'
 
 export const LOGS_CHANNELS = {
-  list: 'personal-agent:logs:list',
-  groups: 'personal-agent:logs:groups',
-  export: 'personal-agent:logs:export',
-  clear: 'personal-agent:logs:clear',
-  openDir: 'personal-agent:logs:open-dir'
+  list: IPC_INVOKE_CHANNELS.logsList,
+  groups: IPC_INVOKE_CHANNELS.logsGroups,
+  export: IPC_INVOKE_CHANNELS.logsExport,
+  clear: IPC_INVOKE_CHANNELS.logsClear,
+  openDir: IPC_INVOKE_CHANNELS.logsOpenDir
 } as const
 
 export interface LogStore {

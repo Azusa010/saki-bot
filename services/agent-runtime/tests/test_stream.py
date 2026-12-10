@@ -12,9 +12,9 @@ packages/protocol/fixtures/agent-stream.*.notification.json。
 
 import pytest
 
-from personal_agent.context import ContextManager
-from personal_agent.engine import EVENT_MODEL_USAGE, AgentEngine
-from personal_agent.model_gateway import (
+from personal_agent.conversation.context.manager import ContextManager
+from personal_agent.conversation.loop.engine import AgentEngine
+from personal_agent.conversation.model.gateway import (
     ModelContext,
     ModelUsage,
     SummaryDecision,
@@ -27,8 +27,8 @@ from personal_agent.protocol.models import (
     PlanStepDto,
     RunTaskEvent,
 )
-from personal_agent.scripted_model import ScriptedModel
-from personal_agent.stream import (
+from personal_agent.shared.events import EVENT_MODEL_USAGE
+from personal_agent.shared.stream import (
     THINKING_CHUNK_CHARS,
     StreamEmitter,
     chunk_text,
@@ -36,6 +36,7 @@ from personal_agent.stream import (
     reply_notice,
     thinking_notice,
 )
+from personal_agent.testing.mock_model import ScriptedModel
 
 TASK_ID = "t-1"
 OCCURRED_AT = "2026-09-18T09:00:00.123Z"

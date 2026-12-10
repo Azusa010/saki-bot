@@ -19,6 +19,7 @@ from personal_agent.conversation.model.gateway import (
     ToolCallItem,
     UsageReporting,
 )
+from personal_agent.conversation.planning.planner import Planner
 from personal_agent.conversation.sidecar import (
     RejectionCircuitBreaker,
     SidecarLlmClient,
@@ -26,7 +27,6 @@ from personal_agent.conversation.sidecar import (
     intercept_query_memories,
 )
 from personal_agent.conversation.windows import SlidingWindowLedger, TimeGateKeeper
-from personal_agent.planner import Planner
 from personal_agent.protocol.models import (
     PlanStepDto,
     ProfileDto,
