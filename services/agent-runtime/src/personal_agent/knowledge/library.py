@@ -264,10 +264,12 @@ class KnowledgeLibrary:
         has_traditional_records = any(
             r["document"]["mode"] == "traditional" for r in records
         )
-        need_pg = params.mode == "traditional" or (
-            params.mode is None
-            and (is_postgres_configured() or has_traditional_records)
+        pg_expected = (
+            params.mode == "traditional"
+            or is_postgres_configured()
+            or has_traditional_records
         )
+        need_pg = params.mode in (None, "traditional")
         if need_pg:
             try:
                 from personal_agent.knowledge.retriever import HybridRetriever
@@ -277,9 +279,12 @@ class KnowledgeLibrary:
                 )
                 groups["traditional"] = result.chunks
             except Exception as exc:
-                if params.mode == "traditional" or not records:
+                if params.mode == "traditional" or (pg_expected and not records):
                     raise
-                warnings.append(f"传统知识库检索失败：{exc}")
+                if pg_expected:
+                    warnings.append(f"传统知识库检索失败：{exc}")
+                else:
+                    logger.debug("默认全库检索跳过未配置的 PostgreSQL 后端: %s", exc)
         query_terms = terms(params.query)
         query_vector = None
         raptor_failed = False
