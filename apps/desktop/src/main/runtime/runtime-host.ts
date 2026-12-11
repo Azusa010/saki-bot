@@ -46,6 +46,8 @@ export interface RuntimeLayoutInput {
   resourcesPath: string
   /** PERSONAL_AGENT_RUNTIME，没设就是 undefined */
   override?: string
+  /** 目标运行平台，默认 process.platform，供跨平台单测显式注入 */
+  platform?: NodeJS.Platform
 }
 
 function resolveOverrideLaunch(command: string): RuntimeLaunch {
@@ -56,11 +58,14 @@ function resolveOverrideLaunch(command: string): RuntimeLaunch {
  * 打包布局：electron-builder 的 extraResources 把 PyInstaller 冻结产物
  * （services/agent-runtime/dist/personal_agent/）随安装包分发。
  */
-function resolvePackagedLaunch(resourcesPath: string): RuntimeLaunch {
+function resolvePackagedLaunch(
+  resourcesPath: string,
+  platform: NodeJS.Platform = process.platform
+): RuntimeLaunch {
   const runtimeDir = join(resourcesPath, 'agent-runtime')
   const command = join(
     runtimeDir,
-    process.platform === 'win32' ? 'personal_agent.exe' : 'personal_agent'
+    platform === 'win32' ? 'personal_agent.exe' : 'personal_agent'
   )
   return {
     command,
@@ -72,23 +77,31 @@ function resolvePackagedLaunch(resourcesPath: string): RuntimeLaunch {
 
 /** 开发布局：仓库里 uv 建的 venv，`python -m personal_agent` 跑源码。
  *  不走 `uv run` 是为了避开「Electron GUI 进程 PATH 与终端不同」这个坑。 */
-function resolveDevLaunch(appPath: string): RuntimeLaunch {
+function resolveDevLaunch(
+  appPath: string,
+  platform: NodeJS.Platform = process.platform
+): RuntimeLaunch {
   const repoRoot = join(appPath, '..', '..')
   const cwd = join(repoRoot, 'services', 'agent-runtime')
-  const command = join(cwd, '.venv', 'Scripts', 'python.exe')
+  const command = join(
+    cwd,
+    '.venv',
+    ...(platform === 'win32' ? ['Scripts', 'python.exe'] : ['bin', 'python'])
+  )
   return { command, args: ['-m', 'personal_agent'], cwd, layout: '开发布局（venv）' }
 }
 
 /** 优先级：显式覆盖 > 打包布局 > 开发布局。
  *  命令不存在时不在这里收场——调用方 existsSync 检查后落 crashed 并带出可读提示。 */
 export function resolveRuntimeLaunch(input: RuntimeLayoutInput): RuntimeLaunch {
+  const platform = input.platform ?? process.platform
   if (input.override !== undefined && input.override !== '') {
     return resolveOverrideLaunch(input.override)
   }
   if (input.isPackaged) {
-    return resolvePackagedLaunch(input.resourcesPath)
+    return resolvePackagedLaunch(input.resourcesPath, platform)
   }
-  return resolveDevLaunch(input.appPath)
+  return resolveDevLaunch(input.appPath, platform)
 }
 
 export function getRuntimeStatus(): RuntimeStatus {

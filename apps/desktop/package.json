@@ -18,7 +18,8 @@
     "dev": "node scripts/run-electron-vite.mjs dev",
     "build": "npm run typecheck && node scripts/run-electron-vite.mjs build",
     "build:unpack": "npm run build && electron-builder --dir",
-    "build:win": "npm run build && electron-builder --win"
+    "build:win": "npm run build && electron-builder --win",
+    "build:linux": "npm run build && electron-builder --linux"
   },
   "dependencies": {
     "@electron-toolkit/preload": "^3.0.2",

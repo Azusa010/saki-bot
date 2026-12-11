@@ -26,11 +26,12 @@ const APP_PATH = join('C:', 'repo', 'apps', 'desktop')
 const RESOURCES = join('C:', 'app', 'resources')
 
 describe('resolveRuntimeLaunch', () => {
-  it('开发布局：仓库 venv 里的 python.exe + `-m personal_agent`', () => {
+  it('开发布局（Windows）：仓库 venv 里的 python.exe + `-m personal_agent`', () => {
     const launch = resolveRuntimeLaunch({
       isPackaged: false,
       appPath: APP_PATH,
-      resourcesPath: RESOURCES
+      resourcesPath: RESOURCES,
+      platform: 'win32'
     })
 
     const cwd = join('C:', 'repo', 'services', 'agent-runtime')
@@ -39,16 +40,46 @@ describe('resolveRuntimeLaunch', () => {
     expect(launch.cwd).toBe(cwd)
   })
 
-  it('打包布局：随包分发的冻结产物，args 为空、不进 venv', () => {
+  it('开发布局（Linux）：仓库 venv 里的 bin/python + `-m personal_agent`', () => {
+    const linuxAppPath = join('/opt', 'repo', 'apps', 'desktop')
+    const launch = resolveRuntimeLaunch({
+      isPackaged: false,
+      appPath: linuxAppPath,
+      resourcesPath: join('/opt', 'app', 'resources'),
+      platform: 'linux'
+    })
+
+    const cwd = join('/opt', 'repo', 'services', 'agent-runtime')
+    expect(launch.command).toBe(join(cwd, '.venv', 'bin', 'python'))
+    expect(launch.args).toEqual(['-m', 'personal_agent'])
+    expect(launch.cwd).toBe(cwd)
+  })
+
+  it('打包布局（Windows）：随包分发的冻结产物，args 为空、不进 venv', () => {
     const launch = resolveRuntimeLaunch({
       isPackaged: true,
       appPath: APP_PATH,
-      resourcesPath: RESOURCES
+      resourcesPath: RESOURCES,
+      platform: 'win32'
     })
 
     expect(launch.command).toBe(join(RESOURCES, 'agent-runtime', 'personal_agent.exe'))
     expect(launch.args).toEqual([])
     expect(launch.cwd).toBe(join(RESOURCES, 'agent-runtime'))
+  })
+
+  it('打包布局（Linux）：随包分发的冻结产物无 .exe 后缀', () => {
+    const linuxResources = join('/opt', 'app', 'resources')
+    const launch = resolveRuntimeLaunch({
+      isPackaged: true,
+      appPath: join('/opt', 'repo', 'apps', 'desktop'),
+      resourcesPath: linuxResources,
+      platform: 'linux'
+    })
+
+    expect(launch.command).toBe(join(linuxResources, 'agent-runtime', 'personal_agent'))
+    expect(launch.args).toEqual([])
+    expect(launch.cwd).toBe(join(linuxResources, 'agent-runtime'))
   })
 
   it(`${RUNTIME_ENV} 覆盖优先于打包与开发两种布局`, () => {
@@ -70,7 +101,8 @@ describe('resolveRuntimeLaunch', () => {
       isPackaged: false,
       appPath: APP_PATH,
       resourcesPath: RESOURCES,
-      override: ''
+      override: '',
+      platform: 'win32'
     })
 
     expect(launch.command).toBe(

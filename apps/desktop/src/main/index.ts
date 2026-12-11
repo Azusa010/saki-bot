@@ -139,7 +139,7 @@ function createWindow(theme: EffectiveTheme): void {
     minHeight: 560,
     show: false,
     autoHideMenuBar: true,
-    titleBarStyle: 'hidden',
+    titleBarStyle: process.platform === 'linux' ? 'default' : 'hidden',
     backgroundColor: WINDOW_BACKGROUNDS[theme],
     ...(process.platform === 'win32'
       ? { titleBarOverlay: { ...TITLE_BAR_OVERLAYS[theme], height: 40 } }
