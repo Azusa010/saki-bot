@@ -15,6 +15,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from uuid import uuid4
 
+from personal_agent.db.postgres import is_postgres_configured
 from personal_agent.knowledge.chunker import StructureAwareChunker
 from personal_agent.knowledge.contextualizer import (
     get_context_client,
@@ -260,7 +261,13 @@ class KnowledgeLibrary:
         groups: dict[str, list[KnowledgeChunkItem]] = {}
         matches = []
         warnings = []
-        need_pg = params.mode in (None, "traditional")
+        has_traditional_records = any(
+            r["document"]["mode"] == "traditional" for r in records
+        )
+        need_pg = params.mode == "traditional" or (
+            params.mode is None
+            and (is_postgres_configured() or has_traditional_records)
+        )
         if need_pg:
             try:
                 from personal_agent.knowledge.retriever import HybridRetriever
