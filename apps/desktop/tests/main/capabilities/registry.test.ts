@@ -162,6 +162,7 @@ describe('extendedScope 扩展能力', () => {
     expect(isInScope(scope, 'knowledge_search')).toBe(true)
     expect(isInScope(scope, 'viking_write_l2')).toBe(true)
     expect(isInScope(scope, 'viking_read_l0')).toBe(false)
+    expect(isInScope(scope, 'user_memory_search')).toBe(false)
     expect(isInScope(scope, 'notification_send')).toBe(false)
   })
 })
@@ -172,8 +173,14 @@ describe('CapabilityExposure 分级暴露属性', () => {
     expect(cap?.exposure).toBe('internal')
   })
 
-  it('viking_* 维基工具默认 exposure 为 internal，不向模型常规暴露', () => {
-    for (const name of ['viking_read_l0', 'viking_read_l1', 'viking_read_l2', 'viking_write_l2']) {
+  it('viking_* 与 user_memory_search 默认 exposure 为 internal，不向模型常规暴露', () => {
+    for (const name of [
+      'user_memory_search',
+      'viking_read_l0',
+      'viking_read_l1',
+      'viking_read_l2',
+      'viking_write_l2'
+    ]) {
       expect(findCapability(name)?.exposure, name).toBe('internal')
     }
   })
