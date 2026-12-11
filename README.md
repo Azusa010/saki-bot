@@ -289,7 +289,7 @@ The Python side ships a complete RAG (Retrieval-Augmented Generation) pipeline:
 ### Local memory & Viking knowledge storage
 
 - **Harness local user memory (`~/.my_agent_harness/memory/`)**: Single active long-term user memory pipeline (`MainEventLedger` → `ColdMemoryExtractor` → `DreamEngine` → `topics/*.md` + `INDEX.md`) with zero external database dependency.
-- **Local Viking knowledge store (`~/.personal-agent/viking_store`)**: Three-tier local file store (L0/L1/L2) backing the zero-PostgreSQL knowledge library mode. Direct `viking_*` wiki tools and legacy PostgreSQL `user_memory_search` are retained as internal capabilities (`exposure: 'internal'`) rather than exposed in the default LLM tool list.
+- **Local Viking knowledge store (`~/.personal-agent/viking_store`)**: Three-tier local file store (L0/L1/L2) backing the local knowledge library mode. Explicitly selecting **本地 Viking** (`mode="viking"`) does not require PostgreSQL; default all-backend search (`mode` omitted) still attempts the **传统** PostgreSQL backend (falling back with a warning if local imported documents exist, or raising if none do). Direct `viking_*` wiki tools and legacy PostgreSQL `user_memory_search` are retained as internal capabilities (`exposure: 'internal'`) rather than exposed in the default LLM tool list.
 
 ---
 
@@ -510,7 +510,7 @@ stored documents and is intended for personal-sized libraries.
 | Tasks / events / permissions / reminders / PDF index  | Single SQLite `product-state.db` under Electron `userData` (e.g. `%APPDATA%\PersonalAgent\product-state.db`) |
 | Long-term user memory (Harness)                       | `~/.my_agent_harness/memory/` (`topics/*.md` + `INDEX.md`, no external DB required) |
 | Local knowledge library (Viking / RAPTOR)             | `~/.personal-agent/viking_store/knowledge/imports/` (`PERSONAL_AGENT_VIKING_ROOT`)  |
-| PostgreSQL + pgvector *(optional)*                    | Only required for the **传统 (Traditional)** vector/hybrid RAG knowledge backend    |
+| PostgreSQL + pgvector *(optional)*                    | Used by the **传统 (Traditional)** backend; explicitly choosing **本地 Viking** needs no PostgreSQL, while default all-backend search still attempts it |
 | Python logs                                           | Forwarded to terminal stderr in dev mode                                            |
 
 ---

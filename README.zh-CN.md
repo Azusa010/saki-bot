@@ -289,7 +289,7 @@ Python 侧实现了一套完整的 RAG（Retrieval-Augmented Generation）管线
 ### 本地记忆与 Viking 知识存储
 
 - **Harness 本地用户记忆（`~/.my_agent_harness/memory/`）**：唯一默认启用的长期用户记忆管线（`MainEventLedger` → `ColdMemoryExtractor` → `DreamEngine` → `topics/*.md` + `INDEX.md`），零外部数据库依赖。
-- **本地 Viking 知识存储（`~/.personal-agent/viking_store`）**：三层本地文件存储（L0/L1/L2），作为无需 PostgreSQL 的本地知识库兜底后端。底层 `viking_*` 维基工具与旧版 PostgreSQL `user_memory_search` 均降级为内部能力（`exposure: 'internal'`），默认不暴露给模型工具列表。
+- **本地 Viking 知识存储（`~/.personal-agent/viking_store`）**：三层本地文件存储（L0/L1/L2），用于本地知识库后端。显式选择「本地 Viking」（`mode="viking"`）不需要 PostgreSQL；未指定 `mode` 时的默认全库检索仍会尝试查询「传统」PostgreSQL 后端（存在本地导入记录时降级为 warning，若无本地导入记录则会抛出异常）。底层 `viking_*` 维基工具与旧版 PostgreSQL `user_memory_search` 均降级为内部能力（`exposure: 'internal'`），默认不暴露给模型工具列表。
 
 ---
 
@@ -478,7 +478,7 @@ pnpm package:win  → NSIS 安装包
 | 任务 / 事件 / 权限 / 提醒 / PDF 索引 | 单一 SQLite `product-state.db`（Electron `userData` 目录，Windows 下为 `%APPDATA%\PersonalAgent\product-state.db`） |
 | 长期用户记忆（Harness）              | `~/.my_agent_harness/memory/`（`topics/*.md` + `INDEX.md`，无需外部数据库）      |
 | 本地知识库（Viking / RAPTOR）        | `~/.personal-agent/viking_store/knowledge/imports/`（可用 `PERSONAL_AGENT_VIKING_ROOT` 覆盖） |
-| PostgreSQL + pgvector *（可选）*     | 仅在启用「传统」向量混合检索知识库时需要配置                                     |
+| PostgreSQL + pgvector *（可选）*     | 供「传统」向量混合检索后端使用；显式选择「本地 Viking」不需要 PostgreSQL，但默认全库检索仍会尝试查询 |
 | Python 日志                          | 开发模式转发到终端 stderr                                                        |
 
 ---
