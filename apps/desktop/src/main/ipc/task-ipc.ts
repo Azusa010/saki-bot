@@ -21,10 +21,9 @@ import type {
   TimelineIpcResult
 } from '../../shared/ipc-contract'
 import type { CapabilityOutcome } from '../capabilities/executor'
-import type { SqliteDatabase as DbSqliteDatabase } from '../db/database'
 import type { PermissionBroker } from '../permission/permission-broker'
 import { listTaskPermissions, respondToPermission } from '../permission/permission-ipc'
-import type { SqliteDatabase } from '../product-state/database'
+import { getStore, type SqliteDatabase } from '../product-state/database'
 import { SqliteEventRepository } from '../product-state/event-repository'
 import { SqlitePlanRepository } from '../product-state/plan-repository'
 import { SqliteTaskRepository } from '../product-state/task-repository'
@@ -45,9 +44,8 @@ export interface TaskIpcDeps {
     args: Record<string, unknown>
   ) => Promise<CapabilityOutcome>
   getRuntimeStatus: () => RuntimeStatus
-  getDb: () => DbSqliteDatabase
-  upsertMany: (db: DbSqliteDatabase, rootId: string, entries: PdfEntry[], nowIso: string) => void
-  findAll: (db: DbSqliteDatabase) => IndexedPdfEntry[]
+  upsertMany: (db: SqliteDatabase, rootId: string, entries: PdfEntry[], nowIso: string) => void
+  findAll: (db: SqliteDatabase) => IndexedPdfEntry[]
 }
 
 /** 注册运行状态、PDF 索引、任务时间线、工作流、熔断器复位与权限审批通道。 */
@@ -87,7 +85,7 @@ export function registerTaskIpc(ipcMain: IpcMain, deps: TaskIpcDeps): void {
 
       try {
         deps.upsertMany(
-          deps.getDb(),
+          getStore(),
           params.data.rootId,
           result.data.entries,
           new Date().toISOString()
@@ -99,16 +97,11 @@ export function registerTaskIpc(ipcMain: IpcMain, deps: TaskIpcDeps): void {
     }
   )
 
-  ipcMain.handle('personal-agent:indexed-pdfs', async (): Promise<IndexedPdfsResult> => {
-    try {
-      return { ok: true, entries: deps.findAll(deps.getDb()) }
-    } catch (err) {
-      return {
-        ok: false,
-        code: RUNTIME_ERROR_CODE.DB_FAILED,
-        message: err instanceof Error ? err.message : String(err)
-      }
-    }
+  ipcMain.handle('personal-agent:indexed-pdfs', (): IndexedPdfsResult => {
+    return withStore((store) => ({
+      ok: true as const,
+      entries: deps.findAll(store)
+    }))
   })
 
   ipcMain.handle('personal-agent:list-tasks', (): ListTasksResult => {
