@@ -1033,8 +1033,9 @@ function SettingsBody({
               <div className="space-y-4">
                 <div className="rounded-md border border-border/60 bg-muted/40 px-3 py-2 text-[11px] leading-relaxed text-muted-foreground">
                   日常状态（SQLite product-state.db）与长期用户记忆（Harness 本地
-                  topics/*.md）均开箱即用，无需外部数据库。下方 PostgreSQL 仅在启用「传统」pgvector
-                  向量知识库时需要配置。
+                  topics/*.md）均开箱即用，无需 PostgreSQL。知识库方面，显式选择「本地
+                  Viking」不需要 PostgreSQL；默认全库检索（未指定模式）仍会尝试查询「传统」
+                  PostgreSQL 后端（若 PG 不可用且无本地导入记录会报错）。
                 </div>
                 <div className="grid grid-cols-3 gap-3">
                   <div className="col-span-2 space-y-1.5">
