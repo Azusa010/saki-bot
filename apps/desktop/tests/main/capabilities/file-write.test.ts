@@ -1,4 +1,4 @@
-import { mkdtemp, readFile, rm } from 'node:fs/promises'
+import { mkdtemp, readFile, realpath, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -96,7 +96,7 @@ describe('fileWritePlugin: 自描述插件闭环 (defineBinder + permissions + e
     const bindRes = await fileWritePlugin.bindArguments({ path: 'new-file.txt', content: 'test content' })
     expect(bindRes.ok).toBe(true)
     if (bindRes.ok) {
-      const expected = join(workspaceDir, 'new-file.txt')
+      const expected = join(await realpath(workspaceDir), 'new-file.txt')
       expect(toPosix(bindRes.bound.paths['path'])).toBe(toPosix(expected))
       expect(bindRes.bound.args['content']).toBe('test content')
     }

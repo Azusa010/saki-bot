@@ -1,4 +1,4 @@
-import { mkdtemp, rm, writeFile, mkdir } from 'node:fs/promises'
+import { mkdtemp, realpath, rm, writeFile, mkdir } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -135,7 +135,7 @@ describe('fileReadPlugin: 自描述插件闭环 (defineBinder + execute)', () =>
     const bindRes = await fileReadPlugin.bindArguments({ path: 'hello.txt', startLine: 1, endLine: 1 })
     expect(bindRes.ok).toBe(true)
     if (bindRes.ok) {
-      expect(toPosix(bindRes.bound.paths['path'])).toBe(toPosix(target))
+      expect(toPosix(bindRes.bound.paths['path'])).toBe(toPosix(await realpath(target)))
       expect(bindRes.bound.args['startLine']).toBe(1)
       expect(bindRes.bound.args['endLine']).toBe(1)
     }
