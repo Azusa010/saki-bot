@@ -1035,7 +1035,7 @@ function SettingsBody({
                   日常状态（SQLite product-state.db）与长期用户记忆（Harness 本地
                   topics/*.md）均开箱即用，无需 PostgreSQL。知识库方面，显式选择「本地
                   Viking」不需要 PostgreSQL；默认全库检索（未指定模式）仍会尝试查询「传统」
-                  PostgreSQL 后端（若 PG 不可用且无本地导入记录会报错）。
+                  PostgreSQL 后端。未配置且无传统导入记录时，连接探测最多等待一秒。
                 </div>
                 <div className="grid grid-cols-3 gap-3">
                   <div className="col-span-2 space-y-1.5">

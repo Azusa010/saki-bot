@@ -289,7 +289,7 @@ The Python side ships a complete RAG (Retrieval-Augmented Generation) pipeline:
 ### Local memory & Viking knowledge storage
 
 - **Harness local user memory (`~/.my_agent_harness/memory/`)**: Single active long-term user memory pipeline (`MainEventLedger` → `ColdMemoryExtractor` → `DreamEngine` → `topics/*.md` + `INDEX.md`) with zero external database dependency.
-- **Local Viking knowledge store (`~/.personal-agent/viking_store`)**: Three-tier local file store (L0/L1/L2) backing the local knowledge library mode. Explicitly selecting **本地 Viking** (`mode="viking"`) does not require PostgreSQL; default all-backend search (`mode` omitted) still attempts the **传统** PostgreSQL backend (falling back with a warning if local imported documents exist, or raising if none do). Direct `viking_*` wiki tools and legacy PostgreSQL `user_memory_search` are retained as internal capabilities (`exposure: 'internal'`) rather than exposed in the default LLM tool list.
+- **Local Viking knowledge store (`~/.personal-agent/viking_store`)**: Three-tier local file store (L0/L1/L2) backing the local knowledge library mode. Explicitly selecting **本地 Viking** (`mode="viking"`) does not require PostgreSQL; default all-backend search (`mode` omitted) still attempts the **传统** PostgreSQL backend (using a one-second connection probe when no PG configuration or traditional import is known; an unavailable optional backend does not block local results). Direct `viking_*` wiki tools and legacy PostgreSQL `user_memory_search` are retained as internal capabilities (`exposure: 'internal'`) rather than exposed in the default LLM tool list.
 
 ---
 

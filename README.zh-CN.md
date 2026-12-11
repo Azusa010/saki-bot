@@ -289,7 +289,7 @@ Python 侧实现了一套完整的 RAG（Retrieval-Augmented Generation）管线
 ### 本地记忆与 Viking 知识存储
 
 - **Harness 本地用户记忆（`~/.my_agent_harness/memory/`）**：唯一默认启用的长期用户记忆管线（`MainEventLedger` → `ColdMemoryExtractor` → `DreamEngine` → `topics/*.md` + `INDEX.md`），零外部数据库依赖。
-- **本地 Viking 知识存储（`~/.personal-agent/viking_store`）**：三层本地文件存储（L0/L1/L2），用于本地知识库后端。显式选择「本地 Viking」（`mode="viking"`）不需要 PostgreSQL；未指定 `mode` 时的默认全库检索仍会尝试查询「传统」PostgreSQL 后端（存在本地导入记录时降级为 warning，若无本地导入记录则会抛出异常）。底层 `viking_*` 维基工具与旧版 PostgreSQL `user_memory_search` 均降级为内部能力（`exposure: 'internal'`），默认不暴露给模型工具列表。
+- **本地 Viking 知识存储（`~/.personal-agent/viking_store`）**：三层本地文件存储（L0/L1/L2），用于本地知识库后端。显式选择「本地 Viking」（`mode="viking"`）不需要 PostgreSQL；未指定 `mode` 时的默认全库检索仍会尝试查询「传统」PostgreSQL 后端（未显式配置且无传统导入记录时，连接探测最多等待一秒；可选后端不可用不阻断本地结果）。底层 `viking_*` 维基工具与旧版 PostgreSQL `user_memory_search` 均降级为内部能力（`exposure: 'internal'`），默认不暴露给模型工具列表。
 
 ---
 

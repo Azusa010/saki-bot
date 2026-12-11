@@ -10,6 +10,19 @@ from pgvector.asyncpg import register_vector
 
 _pool: asyncpg.Pool | None = None
 
+POSTGRES_ENV_KEYS = (
+    "POSTGRES_HOST",
+    "POSTGRES_PORT",
+    "POSTGRES_DB",
+    "POSTGRES_USER",
+    "POSTGRES_PASSWORD",
+)
+
+
+def is_postgres_configured() -> bool:
+    """判断运行环境是否显式配置了 PostgreSQL 连接参数。"""
+    return any(bool(os.environ.get(key, "").strip()) for key in POSTGRES_ENV_KEYS)
+
 
 def get_postgres_config() -> dict[str, Any]:
     """获取 PostgreSQL 连接参数。"""

@@ -6,10 +6,16 @@ from uuid import uuid4
 
 import pytest
 
+from personal_agent.db.postgres import POSTGRES_ENV_KEYS
 from personal_agent.knowledge import repository
 from personal_agent.knowledge.library import KnowledgeLibrary
 from personal_agent.knowledge.models import DocumentRecord
-from personal_agent.protocol.models import KnowledgeImportParams, KnowledgeSearchParams
+from personal_agent.protocol.models import (
+    KnowledgeChunkItem,
+    KnowledgeImportParams,
+    KnowledgeSearchParams,
+    KnowledgeSearchResult,
+)
 
 
 def test_auto_search_preserves_viking_when_other_backends_fail(tmp_path, monkeypatch):
@@ -19,6 +25,7 @@ def test_auto_search_preserves_viking_when_other_backends_fail(tmp_path, monkeyp
     asyncio.run(
         library.import_files(KnowledgeImportParams(paths=[str(source)], mode="viking"))
     )
+    monkeypatch.setenv("POSTGRES_HOST", "127.0.0.1")
     pg = SimpleNamespace(search=AsyncMock(side_effect=RuntimeError("数据库离线")))
     monkeypatch.setattr(
         "personal_agent.knowledge.retriever.HybridRetriever", lambda: pg
@@ -93,3 +100,92 @@ def test_replacement_transaction_rolls_back_on_chunk_failure(monkeypatch):
     assert upsert.await_args.kwargs["connection"] is connection
     assert delete.await_args.kwargs["connection"] is connection
     assert insert.await_args.kwargs["connection"] is connection
+
+
+def test_auto_search_gracefully_ignores_unavailable_unconfigured_postgres(
+    tmp_path, monkeypatch
+):
+    for key in POSTGRES_ENV_KEYS:
+        monkeypatch.delenv(key, raising=False)
+
+    async def slow_connect():
+        await asyncio.Event().wait()
+
+    connect = AsyncMock(side_effect=slow_connect)
+    monkeypatch.setattr("personal_agent.knowledge.library.get_pg_pool", connect)
+    monkeypatch.setattr(
+        "personal_agent.knowledge.library._OPTIONAL_PG_CONNECT_TIMEOUT", 0.01
+    )
+    pg = SimpleNamespace(search=AsyncMock(side_effect=RuntimeError("数据库离线")))
+    monkeypatch.setattr(
+        "personal_agent.knowledge.retriever.HybridRetriever", lambda: pg
+    )
+    library = KnowledgeLibrary(tmp_path / "store")
+
+    empty_result = asyncio.run(library.search(KnowledgeSearchParams(query="火星")))
+    assert empty_result.ok is True
+    assert empty_result.totalFound == 0
+    assert empty_result.chunks == []
+    assert empty_result.warnings is None
+
+    source = tmp_path / "guide.md"
+    source.write_text("火星计划预算 120 万元", encoding="utf-8")
+    asyncio.run(
+        library.import_files(KnowledgeImportParams(paths=[str(source)], mode="viking"))
+    )
+    local_result = asyncio.run(library.search(KnowledgeSearchParams(query="火星")))
+    assert local_result.chunks and "120 万元" in local_result.chunks[0].rawText
+    assert local_result.warnings is None
+    assert connect.await_count == 2
+    pg.search.assert_not_awaited()
+
+    with pytest.raises(RuntimeError, match="数据库离线"):
+        asyncio.run(
+            library.search(KnowledgeSearchParams(query="火星", mode="traditional"))
+        )
+    assert connect.await_count == 2
+    pg.search.assert_awaited_once()
+
+
+def test_auto_search_keeps_legacy_default_postgres_without_env(tmp_path, monkeypatch):
+    for key in POSTGRES_ENV_KEYS:
+        monkeypatch.delenv(key, raising=False)
+    legacy_result = KnowledgeSearchResult(
+        ok=True,
+        query="旧文档",
+        totalFound=1,
+        chunks=[
+            KnowledgeChunkItem(
+                id="legacy-1",
+                documentId="pg-legacy-doc",
+                fileName="legacy.pdf",
+                sourcePath="/legacy.pdf",
+                chunkIndex=0,
+                pageNumbers=[1],
+                headingPath=None,
+                rawText="仅存于默认 PostgreSQL 中的旧文档内容",
+                score=0.91,
+            )
+        ],
+    )
+    pool = object()
+    connect = AsyncMock(return_value=pool)
+    monkeypatch.setattr("personal_agent.knowledge.library.get_pg_pool", connect)
+    pg = SimpleNamespace(search=AsyncMock(return_value=legacy_result))
+
+    def retriever_for_pool(*, pool: object):
+        assert pool is connect.return_value
+        return pg
+
+    monkeypatch.setattr(
+        "personal_agent.knowledge.retriever.HybridRetriever", retriever_for_pool
+    )
+    library = KnowledgeLibrary(tmp_path / "store")
+
+    result = asyncio.run(library.search(KnowledgeSearchParams(query="旧文档")))
+    assert result.ok is True
+    assert result.totalFound == 1
+    assert result.chunks[0].documentId == "pg-legacy-doc"
+    assert result.warnings is None
+    pg.search.assert_awaited_once()
+    connect.assert_awaited_once()

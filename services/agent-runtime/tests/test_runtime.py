@@ -891,6 +891,7 @@ def test_knowledge_search_dispatch_success(monkeypatch):
     class FakeRetriever:
         search = AsyncMock(return_value=mock_result)
 
+    monkeypatch.setenv("POSTGRES_HOST", "127.0.0.1")
     monkeypatch.setattr("personal_agent.knowledge.retriever.HybridRetriever", FakeRetriever)
 
     deps = RuntimeDeps(channel=StubChannel())

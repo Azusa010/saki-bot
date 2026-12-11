@@ -15,6 +15,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from uuid import uuid4
 
+from personal_agent.db.postgres import get_pg_pool, is_postgres_configured
 from personal_agent.knowledge.chunker import StructureAwareChunker
 from personal_agent.knowledge.contextualizer import (
     get_context_client,
@@ -40,6 +41,8 @@ from personal_agent.protocol.models import (
 )
 
 logger = logging.getLogger(__name__)
+
+_OPTIONAL_PG_CONNECT_TIMEOUT = 1.0
 
 
 async def summarize(texts: list[str]) -> str:
@@ -260,19 +263,38 @@ class KnowledgeLibrary:
         groups: dict[str, list[KnowledgeChunkItem]] = {}
         matches = []
         warnings = []
+        has_traditional_records = any(
+            r["document"]["mode"] == "traditional" for r in records
+        )
+        pg_expected = (
+            params.mode == "traditional"
+            or is_postgres_configured()
+            or has_traditional_records
+        )
         need_pg = params.mode in (None, "traditional")
         if need_pg:
             try:
                 from personal_agent.knowledge.retriever import HybridRetriever
 
-                result = await asyncio.wait_for(
-                    HybridRetriever().search(params), timeout=30
-                )
+                if pg_expected:
+                    retriever = HybridRetriever()
+                else:
+                    # Allow legacy databases using the implicit localhost defaults,
+                    # but only give their initial connection a short wait.
+                    pool = await asyncio.wait_for(
+                        get_pg_pool(), timeout=_OPTIONAL_PG_CONNECT_TIMEOUT
+                    )
+                    pg_expected = True
+                    retriever = HybridRetriever(pool=pool)
+                result = await asyncio.wait_for(retriever.search(params), timeout=30)
                 groups["traditional"] = result.chunks
             except Exception as exc:
-                if params.mode == "traditional" or not records:
+                if params.mode == "traditional" or (pg_expected and not records):
                     raise
-                warnings.append(f"传统知识库检索失败：{exc}")
+                if pg_expected:
+                    warnings.append(f"传统知识库检索失败：{exc}")
+                else:
+                    logger.debug("默认全库检索未能连接未显式配置的 PostgreSQL 后端: %s", exc)
         query_terms = terms(params.query)
         query_vector = None
         raptor_failed = False
