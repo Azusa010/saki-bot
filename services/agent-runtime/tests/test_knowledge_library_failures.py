@@ -107,6 +107,15 @@ def test_auto_search_gracefully_ignores_unavailable_unconfigured_postgres(
 ):
     for key in POSTGRES_ENV_KEYS:
         monkeypatch.delenv(key, raising=False)
+
+    async def slow_connect():
+        await asyncio.Event().wait()
+
+    connect = AsyncMock(side_effect=slow_connect)
+    monkeypatch.setattr("personal_agent.knowledge.library.get_pg_pool", connect)
+    monkeypatch.setattr(
+        "personal_agent.knowledge.library._OPTIONAL_PG_CONNECT_TIMEOUT", 0.01
+    )
     pg = SimpleNamespace(search=AsyncMock(side_effect=RuntimeError("数据库离线")))
     monkeypatch.setattr(
         "personal_agent.knowledge.retriever.HybridRetriever", lambda: pg
@@ -127,11 +136,15 @@ def test_auto_search_gracefully_ignores_unavailable_unconfigured_postgres(
     local_result = asyncio.run(library.search(KnowledgeSearchParams(query="火星")))
     assert local_result.chunks and "120 万元" in local_result.chunks[0].rawText
     assert local_result.warnings is None
+    assert connect.await_count == 2
+    pg.search.assert_not_awaited()
 
     with pytest.raises(RuntimeError, match="数据库离线"):
         asyncio.run(
             library.search(KnowledgeSearchParams(query="火星", mode="traditional"))
         )
+    assert connect.await_count == 2
+    pg.search.assert_awaited_once()
 
 
 def test_auto_search_keeps_legacy_default_postgres_without_env(tmp_path, monkeypatch):
@@ -155,9 +168,17 @@ def test_auto_search_keeps_legacy_default_postgres_without_env(tmp_path, monkeyp
             )
         ],
     )
+    pool = object()
+    connect = AsyncMock(return_value=pool)
+    monkeypatch.setattr("personal_agent.knowledge.library.get_pg_pool", connect)
     pg = SimpleNamespace(search=AsyncMock(return_value=legacy_result))
+
+    def retriever_for_pool(*, pool: object):
+        assert pool is connect.return_value
+        return pg
+
     monkeypatch.setattr(
-        "personal_agent.knowledge.retriever.HybridRetriever", lambda: pg
+        "personal_agent.knowledge.retriever.HybridRetriever", retriever_for_pool
     )
     library = KnowledgeLibrary(tmp_path / "store")
 
@@ -167,3 +188,4 @@ def test_auto_search_keeps_legacy_default_postgres_without_env(tmp_path, monkeyp
     assert result.chunks[0].documentId == "pg-legacy-doc"
     assert result.warnings is None
     pg.search.assert_awaited_once()
+    connect.assert_awaited_once()
