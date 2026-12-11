@@ -71,7 +71,6 @@ import type { RunWorkflowDeps } from './tasks/run-workflow'
 import { applySystemAppearance } from './theme/theme-ipc'
 import { realVerificationPorts } from './verification/ports'
 import { verifyTaskCompletion } from './verification/verify-task'
-import { initVikingStore, resolveVikingStoreRoot } from './viking/viking-store'
 
 configureUserDataPath(app)
 
@@ -366,10 +365,6 @@ app.whenReady().then(() => {
           requestRuntime('user_memory.search', args) as Promise<Record<string, unknown>>
       }
     })
-
-    void initVikingStore(resolveVikingStoreRoot()).catch((err) =>
-      console.error('[viking] 初始化维基存储目录失败', err)
-    )
 
     void recoverReminders({ reminders, events, arm: (r) => timer.arm(r), fire }).then(
       (outcomes) => {

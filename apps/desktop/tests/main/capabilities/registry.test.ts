@@ -160,7 +160,8 @@ describe('extendedScope 扩展能力', () => {
     expect(scope.taskId).toBe('task-ext')
     expect(isInScope(scope, 'filesystem_list')).toBe(true)
     expect(isInScope(scope, 'knowledge_search')).toBe(true)
-    expect(isInScope(scope, 'viking_read_l0')).toBe(true)
+    expect(isInScope(scope, 'viking_write_l2')).toBe(true)
+    expect(isInScope(scope, 'viking_read_l0')).toBe(false)
     expect(isInScope(scope, 'notification_send')).toBe(false)
   })
 })
@@ -169,6 +170,12 @@ describe('CapabilityExposure 分级暴露属性', () => {
   it('notification_send 的 exposure 为 internal', () => {
     const cap = findCapability('notification_send')
     expect(cap?.exposure).toBe('internal')
+  })
+
+  it('viking_* 维基工具默认 exposure 为 internal，不向模型常规暴露', () => {
+    for (const name of ['viking_read_l0', 'viking_read_l1', 'viking_read_l2', 'viking_write_l2']) {
+      expect(findCapability(name)?.exposure, name).toBe('internal')
+    }
   })
 
   it('默认能力 exposure 为 direct 或未定义（缺省等同 direct）', () => {

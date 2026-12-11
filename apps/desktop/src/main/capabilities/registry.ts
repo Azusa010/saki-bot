@@ -37,17 +37,20 @@ export const CAPABILITIES = [
   {
     name: 'viking_read_l0',
     kind: 'READ',
-    description: '读取 Viking 维基条目的 L0 摘要 (.abstract)'
+    description: '读取 Viking 维基条目的 L0 摘要 (.abstract)',
+    exposure: 'internal'
   },
   {
     name: 'viking_read_l1',
     kind: 'READ',
-    description: '读取 Viking 维基目录的 L1 概览 (.overview)'
+    description: '读取 Viking 维基目录的 L1 概览 (.overview)',
+    exposure: 'internal'
   },
   {
     name: 'viking_read_l2',
     kind: 'READ',
-    description: '读取 Viking 维基条目的 L2 全文 (*.md)'
+    description: '读取 Viking 维基条目的 L2 全文 (*.md)',
+    exposure: 'internal'
   },
   {
     name: 'skill_search',
@@ -126,7 +129,8 @@ export const CAPABILITIES = [
   {
     name: 'viking_write_l2',
     kind: 'WRITE',
-    description: '写入或更新 Viking 维基条目的 L2 全文 (*.md)'
+    description: '写入或更新 Viking 维基条目的 L2 全文 (*.md)',
+    exposure: 'internal'
   }
 ] as const satisfies readonly CapabilityDescriptor[]
 
