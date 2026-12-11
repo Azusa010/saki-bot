@@ -102,8 +102,8 @@ const NAV_ITEMS: NavItem[] = [
   {
     id: 'storage',
     group: '数据',
-    label: '存储与维基',
-    description: 'PostgreSQL 与 Viking 存储',
+    label: '存储与知识库',
+    description: '可选 PostgreSQL 与本地知识库',
     icon: Database
   },
   {
@@ -1031,6 +1031,11 @@ function SettingsBody({
               </div>
             ) : activeTab === 'storage' ? (
               <div className="space-y-4">
+                <div className="rounded-md border border-border/60 bg-muted/40 px-3 py-2 text-[11px] leading-relaxed text-muted-foreground">
+                  日常状态（SQLite product-state.db）与长期用户记忆（Harness 本地
+                  topics/*.md）均开箱即用，无需外部数据库。下方 PostgreSQL 仅在启用「传统」pgvector
+                  向量知识库时需要配置。
+                </div>
                 <div className="grid grid-cols-3 gap-3">
                   <div className="col-span-2 space-y-1.5">
                     <Label htmlFor="settings-postgres-host">PostgreSQL 主机 / Host</Label>
@@ -1099,16 +1104,17 @@ function SettingsBody({
                 </div>
 
                 <div className="space-y-1.5 pt-1 border-t border-border/40">
-                  <Label htmlFor="settings-viking-root">OpenViking 本地存储根目录</Label>
+                  <Label htmlFor="settings-viking-root">本地知识库存储根目录 (Viking Store)</Label>
                   <Input
                     id="settings-viking-root"
                     value={vikingStoreRoot}
                     onChange={(e) => setVikingStoreRoot(e.target.value)}
-                    placeholder="留空使用工作区默认 .viking 目录"
+                    placeholder="留空默认使用 ~/.personal-agent/viking_store"
                     spellCheck={false}
                   />
                   <p className="m-0 text-[11px] text-muted-foreground">
-                    对应环境变量 PERSONAL_AGENT_VIKING_ROOT。L0/L1/L2 知识维基的实际持久化根路径。
+                    对应环境变量 PERSONAL_AGENT_VIKING_ROOT。本地知识库（无 PostgreSQL
+                    兜底模式）的实际持久化根路径。
                   </p>
                 </div>
               </div>
