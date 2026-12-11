@@ -39,7 +39,7 @@ class TimeGateKeeper:
                 )
             file_path = f"{self.config.epochs_dir}/epoch_{self.window.ledger.current_epoch_id}_summary.md"
             os.makedirs(self.config.epochs_dir, exist_ok=True)
-            with open(file_path, "w") as f:
+            with open(file_path, "w", encoding="utf-8") as f:
                 f.write("\n".join(lines))
 
             elapsed_time = current_timestamp - self.last_interaction_timestamp
