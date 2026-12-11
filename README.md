@@ -225,8 +225,8 @@ Every agent capability is implemented as a **self-describing plugin** (`Capabili
 | **File I/O**          | `file_read` `file_write` `file_edit` `file_search`  | Full-file CRUD + structured search                              |
 | **Documents**         | `read_document`                                     | Unified multi-format document reading (PDF pages, text, pagination) |
 | **Code execution**    | `code_interpreter` `terminal_execute`               | Python sandbox execution, terminal commands (session-scoped cwd) |
-| **Knowledge**         | `knowledge_search` `user_memory_search`             | Vector semantic search + keyword full-text search + user memory  |
-| **Wiki storage**      | `viking_read_l0/l1/l2` `viking_write_l2`            | Three-tier wiki abstraction (summary / overview / full text) R/W |
+| **Knowledge**         | `knowledge_search`                                  | Semantic + keyword document knowledge search (`user_memory_search` is internal-only) |
+| **Wiki storage**      | `viking_read_l0/l1/l2` `viking_write_l2` *(internal)* | Three-tier local store (retained as internal capabilities, not exposed to default LLM tools) |
 | **Skills**            | `skill_search` `skill_read`                         | Built-in and user-defined skill retrieval and loading           |
 | **Web**               | `web_search`                                        | Tavily real-time web search                                     |
 | **Web**               | `web_fetch`                                         | Fetch page body by URL (readable HTML extraction)               |
@@ -286,9 +286,10 @@ The Python side ships a complete RAG (Retrieval-Augmented Generation) pipeline:
 | `relation_graph.py`    | Knowledge entity relation graph                            |
 | `source_tagger.py`     | Source provenance tagging                                  |
 
-### Viking wiki storage
+### Local memory & Viking knowledge storage
 
-A local wiki system with three abstraction tiers (L0 summary → L1 overview → L2 full text), protected by path-isolated sandbox validation and readable/writable by the agent.
+- **Harness local user memory (`~/.my_agent_harness/memory/`)**: Single active long-term user memory pipeline (`MainEventLedger` → `ColdMemoryExtractor` → `DreamEngine` → `topics/*.md` + `INDEX.md`) with zero external database dependency.
+- **Local Viking knowledge store (`~/.personal-agent/viking_store`)**: Three-tier local file store (L0/L1/L2) backing the zero-PostgreSQL knowledge library mode. Direct `viking_*` wiki tools and legacy PostgreSQL `user_memory_search` are retained as internal capabilities (`exposure: 'internal'`) rather than exposed in the default LLM tool list.
 
 ---
 
@@ -504,11 +505,13 @@ stored documents and is intended for personal-sized libraries.
 
 ---
 
-| Content                                | Location                                   |
-| -------------------------------------- | ------------------------------------------ |
-| Tasks / events / permissions / reminders | `%APPDATA%\PersonalAgent\product-state.db` |
-| Viking wiki                            | `%APPDATA%\PersonalAgent\viking/`          |
-| Python logs                            | Forwarded to terminal stderr in dev mode   |
+| Content                                               | Location                                                                            |
+| ----------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| Tasks / events / permissions / reminders / PDF index  | Single SQLite `product-state.db` under Electron `userData` (e.g. `%APPDATA%\PersonalAgent\product-state.db`) |
+| Long-term user memory (Harness)                       | `~/.my_agent_harness/memory/` (`topics/*.md` + `INDEX.md`, no external DB required) |
+| Local knowledge library (Viking / RAPTOR)             | `~/.personal-agent/viking_store/knowledge/imports/` (`PERSONAL_AGENT_VIKING_ROOT`)  |
+| PostgreSQL + pgvector *(optional)*                    | Only required for the **传统 (Traditional)** vector/hybrid RAG knowledge backend    |
+| Python logs                                           | Forwarded to terminal stderr in dev mode                                            |
 
 ---
 
