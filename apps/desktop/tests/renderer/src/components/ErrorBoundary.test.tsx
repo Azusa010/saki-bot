@@ -80,7 +80,10 @@ describe('ErrorBoundary', () => {
   })
 
   it('App.tsx 根部已用 ErrorBoundary 包裹主内容（反孤岛接线锁）', () => {
-    const appSource = readFileSync(join(__dirname, '../../../../src/renderer/src/App.tsx'), 'utf8')
+    const appSource = readFileSync(
+      join(__dirname, '../../../../src/renderer/src/App.tsx'),
+      'utf8'
+    ).replace(/\r\n/g, '\n')
     expect(appSource).toContain("import { ErrorBoundary } from './components/ErrorBoundary'")
     expect(appSource).toContain('return (\n    <ErrorBoundary>')
     expect(appSource).toContain('    </ErrorBoundary>\n  )')

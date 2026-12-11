@@ -14,7 +14,6 @@ import {
   type EffectiveTheme
 } from '../shared/theme'
 import { configureHostExecutor, executeCapability } from './capabilities/host-executor'
-import { closeDb, getDb } from './db/database'
 import { findAll, upsertMany } from './db/pdf-repository'
 import { closePgPool, getPgPool } from './db/postgres'
 import { fetchActiveMemories } from './db/user-memory-repository'
@@ -422,7 +421,6 @@ app.whenReady().then(() => {
     requestRuntime,
     executeCapability,
     getRuntimeStatus,
-    getDb,
     upsertMany,
     findAll
   })
@@ -459,7 +457,6 @@ app.on('before-quit', (event) => {
   void stopRuntime()
     .finally(waitForExternalTurn)
     .finally(() => permissionBroker?.dispose())
-    .finally(() => closeDb())
     .finally(() => closeStore())
     .finally(() => closePgPool())
     .finally(() => app.quit())

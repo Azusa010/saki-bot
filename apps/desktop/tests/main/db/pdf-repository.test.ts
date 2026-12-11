@@ -1,6 +1,12 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
-import { openDatabase, type SqliteDatabase } from '../../../src/main/db/database'
 import { upsertMany, findAll } from '../../../src/main/db/pdf-repository'
+import {
+  MEMORY_DB,
+  migrate,
+  openProductState,
+  type SqliteDatabase
+} from '../../../src/main/product-state/database'
+import { MIGRATIONS } from '../../../src/main/product-state/migrations'
 
 const T1 = '2026-09-06T00:00:00Z'
 const T2 = '2026-09-07T00:00:00Z'
@@ -15,7 +21,8 @@ const entry = {
 let db: SqliteDatabase
 
 beforeEach(() => {
-  db = openDatabase(':memory:')
+  db = openProductState(MEMORY_DB)
+  migrate(db, MIGRATIONS)
 })
 
 afterEach(() => {

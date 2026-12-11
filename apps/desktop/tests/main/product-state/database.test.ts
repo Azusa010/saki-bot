@@ -169,7 +169,8 @@ describe('migrate', () => {
       insert.run('t-4', 'g', 'running', '2026-09-06T00:00:00Z', '2026-09-06T00:00:00Z')
     ).not.toThrow()
   })
-  it('全量 migration 应用后：user_version = 8，六张表都在', () => {
+
+  it('全量 migration 应用后：核心业务表全部就绪', () => {
     const db = openProductState(MEMORY_DB)
     memDb = db
 
@@ -185,9 +186,29 @@ describe('migrate', () => {
         'reminders',
         'conversations',
         'messages',
-        'bots'
+        'bots',
+        'pdf_files'
       ])
     )
+  })
+
+  it('migration 0015：建出 pdf_files 表且列结构完整', () => {
+    const db = openProductState(MEMORY_DB)
+    memDb = db
+    migrate(db, MIGRATIONS)
+
+    const cols = (db.prepare('PRAGMA table_info(pdf_files)').all() as { name: string }[]).map(
+      (c) => c.name
+    )
+    expect(cols).toEqual([
+      'absolute_path',
+      'root_id',
+      'name',
+      'modified_at',
+      'size_bytes',
+      'first_seen_at',
+      'last_seen_at'
+    ])
   })
 
   it('execution_events 是 append-only：UPDATE 与 DELETE 被库层拒绝', () => {

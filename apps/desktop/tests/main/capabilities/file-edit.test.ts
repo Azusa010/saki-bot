@@ -1,4 +1,4 @@
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -134,7 +134,7 @@ describe('fileEditPlugin: 自描述插件闭环 (defineBinder + permissions + ex
     })
     expect(bindRes.ok).toBe(true)
     if (bindRes.ok) {
-      expect(toPosix(bindRes.bound.paths['path'])).toBe(toPosix(target))
+      expect(toPosix(bindRes.bound.paths['path'])).toBe(toPosix(await realpath(target)))
       expect(bindRes.bound.args['oldString']).toBe('hello')
       expect(bindRes.bound.args['newString']).toBe('world')
     }

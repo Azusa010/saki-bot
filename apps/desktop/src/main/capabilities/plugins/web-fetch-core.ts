@@ -11,7 +11,9 @@ export const WEB_FETCH_DEFAULT_MAX_BYTES = 5 * 1024 * 1024
 export const WEB_FETCH_MAX_REDIRECTS = 5
 
 export type WebFetchUrlCheckCode =
-  typeof ERROR_CODE.WEB_FETCH_INVALID_URL | typeof ERROR_CODE.WEB_FETCH_BLOCKED_URL
+  | typeof ERROR_CODE.WEB_FETCH_INVALID_URL
+  | typeof ERROR_CODE.WEB_FETCH_BLOCKED_URL
+  | typeof ERROR_CODE.WEB_FETCH_FAILED
 
 export interface WebFetchUrlCheckResult {
   readonly ok: true
@@ -92,7 +94,20 @@ function isBlockedHostname(hostname: string): boolean {
   return false
 }
 
-export type DnsLookupFn = typeof dnsLookup
+export interface DnsLookupOptions {
+  readonly all: true
+  readonly verbatim?: boolean
+}
+
+export interface DnsLookupRecord {
+  readonly address: string
+  readonly family?: number
+}
+
+export type DnsLookupFn = (
+  hostname: string,
+  options: DnsLookupOptions
+) => Promise<readonly DnsLookupRecord[]>
 
 export async function ensureResolvablePublicHost(
   hostname: string,

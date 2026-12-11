@@ -34,7 +34,7 @@ export function resolveCircadianMood(hour: number): CircadianMood {
       goldBoost: 0.35,
       mistLevel: 0.45,
       verse: ['晓雾初开山色浅', '一川烟水待人归'],
-      seal: '晨曦'
+      seal: '晨雾'
     }
   }
 

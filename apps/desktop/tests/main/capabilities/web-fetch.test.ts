@@ -95,7 +95,7 @@ describe('web_fetch HTTP client', () => {
       { url: 'https://example.com/start' },
       {
         fetchFn: mockFetch as unknown as typeof fetch,
-        lookupFn: passthroughDns as never
+        lookupFn: passthroughDns
       }
     )
 
@@ -120,7 +120,7 @@ describe('web_fetch HTTP client', () => {
       { url: 'https://example.com/plain.txt', maxChars: 5, extract: 'raw' },
       {
         fetchFn: mockFetch as unknown as typeof fetch,
-        lookupFn: passthroughDns as never
+        lookupFn: passthroughDns
       }
     )
 
@@ -145,7 +145,7 @@ describe('web_fetch HTTP client', () => {
         { url: 'https://example.com/missing' },
         {
           fetchFn: mockFetch as unknown as typeof fetch,
-          lookupFn: passthroughDns as never
+          lookupFn: passthroughDns
         }
       )
     } catch (e) {
