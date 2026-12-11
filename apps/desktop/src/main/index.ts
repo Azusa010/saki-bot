@@ -15,8 +15,6 @@ import {
 } from '../shared/theme'
 import { configureHostExecutor, executeCapability } from './capabilities/host-executor'
 import { findAll, upsertMany } from './db/pdf-repository'
-import { closePgPool, getPgPool } from './db/postgres'
-import { fetchActiveMemories } from './db/user-memory-repository'
 import { registerBotIpc } from './ipc/bot-ipc'
 import { registerConversationIpc } from './ipc/conversation-ipc'
 import { registerSettingsIpc } from './ipc/settings-ipc'
@@ -63,7 +61,6 @@ import {
   loadWorkspaceState,
   WORKSPACE_FILE_NAME
 } from './settings/workspace-store'
-import { assembleWorkingMemoryPrompt } from './tasks/memory-context'
 import { reconcileOrphanTasks } from './tasks/reconcile'
 import { waitForExternalTurn } from './tasks/run-external-turn'
 import type { RunTaskDeps } from './tasks/run-task'
@@ -273,15 +270,6 @@ app.whenReady().then(() => {
       plans: new SqlitePlanRepository(store),
       events: new SqliteEventRepository(store),
       profile: () => agentProfileStore.load(),
-      workingMemory: async () => {
-        try {
-          const pool = getPgPool()
-          const cards = await fetchActiveMemories(pool, { limit: 15 })
-          return assembleWorkingMemoryPrompt(cards)
-        } catch {
-          return ''
-        }
-      },
       send: requestRuntime,
       verify: (input) =>
         verifyTaskCompletion(
@@ -453,7 +441,6 @@ app.on('before-quit', (event) => {
     .finally(waitForExternalTurn)
     .finally(() => permissionBroker?.dispose())
     .finally(() => closeStore())
-    .finally(() => closePgPool())
     .finally(() => app.quit())
 })
 

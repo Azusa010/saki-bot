@@ -255,14 +255,13 @@ describe('executeHostTool: supervisor 网关', () => {
 })
 
 describe('listVisibleCapabilities: 握手时下发的清单', () => {
-  it('包含全部 17 个暴露给 Agent 的能力，排除内部 notification_send 与 viking_*', () => {
+  it('包含全部 16 个暴露给 Agent 的能力，排除内部 notification_send、user_memory_search 与 viking_*', () => {
     expect(listVisibleCapabilities().map((c) => c.name)).toEqual([
       'filesystem_list',
       'read_document',
       'file_search',
       'file_read',
       'knowledge_search',
-      'user_memory_search',
       'skill_search',
       'skill_read',
       'web_search',
@@ -277,10 +276,11 @@ describe('listVisibleCapabilities: 握手时下发的清单', () => {
     ])
   })
 
-  it('不带 internal 能力（notification_send 与 viking_*），且每项都有非空 description', () => {
-    // notification_send 由 Reminder 到点触发，viking_* 收敛为内部保留能力，均不默认暴露给模型。
+  it('不带 internal 能力（notification_send、user_memory_search 与 viking_*），且每项都有非空 description', () => {
+    // notification_send 由 Reminder 到点触发，user_memory_search 与 viking_* 收敛为内部保留能力，均不默认暴露给模型。
     const names = listVisibleCapabilities().map((c) => c.name)
     expect(names).not.toContain('notification_send')
+    expect(names).not.toContain('user_memory_search')
     expect(names).not.toContain('viking_read_l0')
     expect(names).not.toContain('viking_read_l1')
     expect(names).not.toContain('viking_read_l2')

@@ -76,7 +76,8 @@ export const userMemorySearchPlugin: CapabilityPlugin = {
   descriptor: {
     name: 'user_memory_search',
     kind: 'READ',
-    description: '在用户记忆库中进行语义与全文检索（支持时间切片与实体消歧）'
+    description: '在用户记忆库中进行语义与全文检索（支持时间切片与实体消歧）',
+    exposure: 'internal'
   },
   async bindArguments(args) {
     const parsed = UserMemorySearchParams.safeParse(args)
