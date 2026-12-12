@@ -14,6 +14,7 @@ import { M0012_CONVERSATION_ENGINES } from './0012-conversation-engines'
 import { M0013_EXPAND_CONVERSATION_ENGINES } from './0013-expand-conversation-engines'
 import { M0014_ARCHIVE_CONVERSATIONS } from './0014-archive-conversations'
 import { M0015_CREATE_PDF_FILES } from './0015-create-pdf-files'
+import { M0016_ENSURE_CONVERSATIONS_ARCHIVED_AT } from './0016-ensure-conversations-archived-at'
 
 export type { Migration }
 
@@ -32,5 +33,6 @@ export const MIGRATIONS: Migration[] = [
   M0012_CONVERSATION_ENGINES,
   M0013_EXPAND_CONVERSATION_ENGINES,
   M0014_ARCHIVE_CONVERSATIONS,
-  M0015_CREATE_PDF_FILES
+  M0015_CREATE_PDF_FILES,
+  M0016_ENSURE_CONVERSATIONS_ARCHIVED_AT
 ]

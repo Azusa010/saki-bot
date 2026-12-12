@@ -1,4 +1,14 @@
-import { Archive, ArchiveRestore, Database, Plus, Settings, X, Zap } from 'lucide-react'
+import {
+  Archive,
+  ArchiveRestore,
+  Database,
+  FolderOpen,
+  Home,
+  Plus,
+  Settings,
+  X,
+  Zap
+} from 'lucide-react'
 import type { ConversationSummary, WorkspaceView } from '../../../shared/ipc-contract'
 import { AsciiSpinner } from './AsciiPrimitives'
 import { cn } from '@renderer/lib/utils'
@@ -24,7 +34,7 @@ export interface SidebarProps {
 }
 
 function dirDisplayName(dir: string): string {
-  if (!dir) return 'default-workspace'
+  if (!dir) return '无工作区（默认）'
   return dir.split(/[\\/]/).filter(Boolean).pop() ?? dir
 }
 
@@ -46,8 +56,16 @@ export function Sidebar({
   onRemoveWorkspaceBookmark
 }: SidebarProps): React.JSX.Element {
   const currentWorkspace = workspace?.current ?? ''
-  const currentWorkspaceName = dirDisplayName(currentWorkspace)
-  const otherBookmarks = (workspace?.bookmarks ?? []).filter((dir) => dir !== currentWorkspace)
+  const homeWorkspace = workspace?.home ?? ''
+  const isCurrentHome = Boolean(workspace && currentWorkspace === homeWorkspace)
+  const currentWorkspaceName = isCurrentHome
+    ? '无工作区（默认）'
+    : dirDisplayName(currentWorkspace)
+  const switchableWorkspaces = workspace
+    ? [homeWorkspace, ...workspace.bookmarks.filter((dir) => dir !== homeWorkspace)].filter(
+        (dir) => dir && dir !== currentWorkspace
+      )
+    : []
   const activeConversations = conversations.filter((conv) => !conv.archivedAt)
   const archivedConversations = conversations.filter((conv) => Boolean(conv.archivedAt))
 
@@ -183,8 +201,17 @@ export function Sidebar({
           <details className="folio-details" open>
             <summary
               className="rounded-lg px-2 py-1.5 font-mono text-[11.5px] font-medium text-foreground/85 transition-colors hover:bg-surface-container"
-              title={currentWorkspace || '当前工作区'}
+              title={
+                isCurrentHome
+                  ? `不在工作区工作（默认主目录：${homeWorkspace}）`
+                  : currentWorkspace || '当前工作区'
+              }
             >
+              {isCurrentHome ? (
+                <Home size={12} className="shrink-0 text-muted-foreground" />
+              ) : (
+                <FolderOpen size={12} className="shrink-0 text-muted-foreground" />
+              )}
               <span className="truncate">{currentWorkspaceName}</span>
               <span className="ml-auto font-mono text-[10px] text-muted-foreground">
                 {activeConversations.length}
@@ -202,42 +229,46 @@ export function Sidebar({
             </div>
           </details>
 
-          {/* 其他书签工作区 */}
-          {otherBookmarks.map((dir) => (
-            <details key={dir} className="folio-details">
-              <summary
-                className="group rounded-lg px-2 py-1.5 font-mono text-[11.5px] text-muted-foreground transition-colors hover:bg-surface-container hover:text-foreground"
-                title={dir}
+          {/* 其他可切换工作区（包含“无工作区（默认）”与已保存项目） */}
+          {switchableWorkspaces.map((dir) => {
+            const isHome = dir === homeWorkspace
+            return (
+              <div
+                key={dir}
+                className="group flex items-center gap-0.5 rounded-lg pr-1 transition-colors hover:bg-surface-container"
               >
-                <span className="min-w-0 flex-1 truncate">{dirDisplayName(dir)}</span>
-                {onRemoveWorkspaceBookmark && (
+                <button
+                  type="button"
+                  onClick={() => onSwitchWorkspace?.(dir)}
+                  title={isHome ? `不在工作区工作（默认：${dir}）` : `切换到工作区：${dir}`}
+                  className="flex min-w-0 flex-1 items-center gap-1.5 rounded-lg px-2 py-1.5 text-left font-mono text-[11.5px] text-muted-foreground transition-colors group-hover:text-foreground"
+                >
+                  {isHome ? (
+                    <Home size={12} className="shrink-0" />
+                  ) : (
+                    <FolderOpen size={12} className="shrink-0" />
+                  )}
+                  <span className="min-w-0 flex-1 truncate">
+                    {isHome ? '无工作区（默认）' : dirDisplayName(dir)}
+                  </span>
+                </button>
+                {!isHome && onRemoveWorkspaceBookmark && (
                   <button
                     type="button"
                     title="删除书签"
+                    aria-label="删除书签"
                     onClick={(event) => {
-                      event.preventDefault()
                       event.stopPropagation()
                       onRemoveWorkspaceBookmark(dir)
                     }}
-                    className="rounded p-0.5 opacity-0 transition-opacity hover:bg-surface-highest hover:text-foreground group-hover:opacity-100"
+                    className="rounded p-0.5 text-muted-foreground opacity-0 transition-opacity hover:bg-surface-highest hover:text-foreground group-hover:opacity-100"
                   >
                     <X size={11} />
                   </button>
                 )}
-              </summary>
-              <div className="ml-2.5 mt-0.5 border-l border-border/50 pl-2">
-                {onSwitchWorkspace && (
-                  <button
-                    type="button"
-                    onClick={() => onSwitchWorkspace(dir)}
-                    className="w-full rounded-md px-2 py-1.5 text-left text-[11.5px] text-muted-foreground transition-colors hover:bg-surface-container hover:text-foreground"
-                  >
-                    切换到此工作区
-                  </button>
-                )}
               </div>
-            </details>
-          ))}
+            )
+          })}
 
           {/* 已归档对话（默认折叠） */}
           {archivedConversations.length > 0 && (
