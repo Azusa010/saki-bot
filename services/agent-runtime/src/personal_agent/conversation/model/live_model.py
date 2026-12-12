@@ -344,19 +344,46 @@ def _native_decision(
     if len(set(call_ids)) != len(calls):
         raise ModelCallFailed("同一模型响应包含重复的工具 call ID")
 
-    turn = NativeToolTurn(assistant=assistant, call_ids=call_ids)
+    replay_arguments: dict[str, str] = {}
     items: list[ToolCallItem] = []
     for call_id, name, raw_args in calls:
         if not isinstance(name, str) or not name.strip():
             raise ModelCallFailed("工具调用缺少函数名")
         error = None
-        args = {}
+        args: dict[str, Any] = {}
+        encoded_args = "{}"
+        object_json = False
         try:
-            parsed = json.loads(raw_args, parse_constant=_reject_json_constant)
-            if not isinstance(parsed, dict):
+            if raw_args is None:
+                args = {}
+            elif isinstance(raw_args, dict):
+                args = raw_args
+            elif isinstance(raw_args, str):
+                stripped = raw_args.strip()
+                if not stripped:
+                    args = {}
+                else:
+                    parsed = json.loads(stripped, parse_constant=_reject_json_constant)
+                    object_json = isinstance(parsed, dict)
+                    if isinstance(parsed, str):
+                        parsed = json.loads(
+                            parsed, parse_constant=_reject_json_constant
+                        )
+                    if parsed is None:
+                        args = {}
+                    elif not isinstance(parsed, dict):
+                        raise TypeError("Arguments must be a JSON object")
+                    else:
+                        args = parsed
+            else:
                 raise TypeError("Arguments must be a JSON object")
-            args = parsed
+            encoded_args = json.dumps(args, ensure_ascii=False, allow_nan=False)
+            if object_json:
+                encoded_args = raw_args
         except (ValueError, TypeError):
+            args = {}
+            if isinstance(raw_args, str) and raw_args.strip():
+                encoded_args = raw_args
             error = "工具入参不是合法 JSON 对象。请检查工具参数后重新调用。"
 
         if error is None and name in (FINISH_TASK_TOOL_NAME, "step_complete", "replan"):
@@ -384,10 +411,35 @@ def _native_decision(
             if len(calls) == 1
             else ToolCallItem(callId=call_id, capability=name, arguments=args)
         )
-        item._native_turn = turn
+        replay_arguments[call_id] = encoded_args
         item._native_call_id = call_id
         item._argument_error = error
         items.append(item)
+    # Providers may be lenient on output but require JSON strings in the next request.
+    if isinstance(assistant, dict):
+        replay = {
+            **assistant,
+            "tool_calls": [
+                {
+                    **call,
+                    "function": {
+                        **call["function"],
+                        "arguments": replay_arguments[call["id"]],
+                    },
+                }
+                for call in assistant["tool_calls"]
+            ],
+        }
+    else:
+        replay = [
+            {**item, "arguments": replay_arguments[item["call_id"]]}
+            if item.get("type") == "function_call"
+            else item
+            for item in assistant
+        ]
+    turn = NativeToolTurn(assistant=replay, call_ids=call_ids)
+    for item in items:
+        item._native_turn = turn
     if isinstance(items[0], ToolCallDecision):
         return items[0]
     return BatchToolCallDecision(kind="batch_tool_call", calls=items)
@@ -628,7 +680,7 @@ class LiveModel:
         reply_chars = 0
         accumulated_content = []
         accumulated_reasoning = []
-        accumulated_tool_calls: dict[int, dict[str, str]] = {}
+        accumulated_tool_calls: dict[int, dict[str, Any]] = {}
         finish_reason = None
         for chunk in stream:
             choices = getattr(chunk, "choices", [])
@@ -669,19 +721,27 @@ class LiveModel:
                     if func:
                         if getattr(func, "name", None):
                             accumulated_tool_calls[idx]["name"] += func.name
-                        if getattr(func, "arguments", None):
-                            accumulated_tool_calls[idx]["arguments"] += func.arguments
-                            # finish_task 的 reply 边到边抽：name 没拼齐前先只累积
-                            if (
-                                on_reply is not None
-                                and accumulated_tool_calls[idx]["name"]
-                                == FINISH_TASK_TOOL_NAME
-                            ):
-                                reply_chars = self._emit_reply_prefix(
-                                    accumulated_tool_calls[idx]["arguments"],
-                                    reply_chars,
-                                    on_reply,
-                                )
+                        fragment = getattr(func, "arguments", None)
+                        current = accumulated_tool_calls[idx]["arguments"]
+                        if isinstance(fragment, dict) and current == "":
+                            # A decoded object is complete; never concatenate it with fragments.
+                            accumulated_tool_calls[idx]["arguments"] = fragment
+                        elif fragment is not None and fragment != "":
+                            if not isinstance(fragment, str) or not isinstance(current, str):
+                                raise ModelCallFailed("流式工具调用参数混用了对象和字符串片段")
+                            accumulated_tool_calls[idx]["arguments"] = current + fragment
+                        # finish_task 的 reply 边到边抽：name 没拼齐前先只累积
+                        if (
+                            on_reply is not None
+                            and isinstance(fragment, str)
+                            and fragment
+                            and accumulated_tool_calls[idx]["name"] == FINISH_TASK_TOOL_NAME
+                        ):
+                            reply_chars = self._emit_reply_prefix(
+                                accumulated_tool_calls[idx]["arguments"],
+                                reply_chars,
+                                on_reply,
+                            )
         if accumulated_tool_calls and finish_reason is None:
             raise ModelCallFailed("output_truncated: Chat Completions 工具调用流未收到完成状态")
         tool_calls_list = []

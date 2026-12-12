@@ -1,5 +1,6 @@
 import { ERROR_CODE } from '@personal-agent/protocol'
 
+import { stripNullishArguments } from '../capabilities/binder'
 import { getCapabilityPlugin } from '../capabilities/plugins'
 
 /** 契约校验 + 路径规范化之后的一次调用参数。 */
@@ -25,5 +26,5 @@ export async function bindArguments(
   if (plugin === undefined) {
     return { ok: false, code: ERROR_CODE.NOT_IMPLEMENTED, reason: `执行体未实现: ${capability}` }
   }
-  return plugin.bindArguments(args)
+  return plugin.bindArguments(stripNullishArguments(args))
 }

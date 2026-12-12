@@ -15,6 +15,21 @@ export interface PathRule {
   destKey?: string
 }
 
+/**
+ * 剥离顶层值为 null / undefined 的参数。
+ * 模型在调用工具时常对未使用的可选字段传入 null，而协议层 Zod 契约使用 .optional()，
+ * 直接 safeParse 会误报 INVALID_ARGUMENT；必填字段传 null 被剥离后仍会因缺失被 Zod 正常拒绝。
+ */
+export function stripNullishArguments(args: Record<string, unknown>): Record<string, unknown> {
+  const cleaned: Record<string, unknown> = {}
+  for (const [key, value] of Object.entries(args)) {
+    if (value !== null && value !== undefined) {
+      cleaned[key] = value
+    }
+  }
+  return cleaned
+}
+
 /** 相对路径的解析基准：工作区根。它不是安全边界——读全盘自由，写走批准卡片；
  * 在这里只负责「模型说 report.pdf 时找到的是哪个目录」。 */
 export function defineBinder<T extends Record<string, unknown>>(
@@ -23,7 +38,8 @@ export function defineBinder<T extends Record<string, unknown>>(
   pathRules?: PathRule[]
 ): (args: Record<string, unknown>) => Promise<BindResult> {
   return async (args: Record<string, unknown>): Promise<BindResult> => {
-    const parsed = schema.safeParse(args)
+    const cleanedArgs = stripNullishArguments(args)
+    const parsed = schema.safeParse(cleanedArgs)
     if (!parsed.success) {
       return invalid(capabilityName, parsed.error.message)
     }
