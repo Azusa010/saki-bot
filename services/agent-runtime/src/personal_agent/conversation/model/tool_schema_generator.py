@@ -115,19 +115,19 @@ TOOL_DESCRIPTIONS: dict[str, str] = {
 # 字段级语义描述增强（提供具象样例与约束）
 PROPERTY_DESCRIPTIONS: dict[str, dict[str, str]] = {
     "filesystem_list": {
-        "rootId": "授权根标识，workspace",
-        "path": "可选子目录路径（相对路径或绝对路径），不传则列出根目录",
+        "rootId": "授权根标识，固定填 workspace",
+        "path": "可选子目录路径（相对工作区路径或绝对路径），不传则列出根目录",
     },
     "read_document": {
-        "path": "文档相对路径或绝对路径",
+        "path": "文档路径（相对工作区路径或绝对路径）",
     },
     "filesystem_create_dir": {
-        "path": "目标目录绝对路径",
+        "path": "目标目录路径（相对工作区路径或绝对路径）",
         "expected_parent_exists": "可选审计：预期父级目录是否已存在",
     },
     "filesystem_move": {
-        "source": "源绝对路径",
-        "target": "目标绝对路径",
+        "source": "源路径（相对工作区路径或绝对路径）",
+        "target": "目标路径（相对工作区路径或绝对路径）",
         "expected_source_exists": "可选审计：预期源路径是否存在",
         "expected_source_is_file": "可选审计：预期源路径是否为文件",
         "expected_target_dir_exists": "可选审计：预期目标目录是否存在",
@@ -142,7 +142,7 @@ PROPERTY_DESCRIPTIONS: dict[str, dict[str, str]] = {
     },
     "terminal_execute": {
         "command": "要执行的命令行指令",
-        "cwd": "可选的工作目录绝对路径",
+        "cwd": "可选的工作目录路径（相对当前工作目录或绝对路径）",
         "timeoutMs": "可选的超时时间（毫秒）",
         "expected_cwd_exists": "可选审计：预期工作目录是否存在",
     },
@@ -182,13 +182,18 @@ PROPERTY_DESCRIPTIONS: dict[str, dict[str, str]] = {
         "relativeRoot": "可选的子目录相对路径",
         "maxMatches": "最大匹配条数（默认 50）",
     },
+    "file_read": {
+        "path": "目标文件路径（相对工作区路径或绝对路径）",
+        "startLine": "可选起始行号（从 1 开始）",
+        "endLine": "可选结束行号（包含该行）",
+    },
     "file_write": {
-        "path": "目标文件相对路径",
+        "path": "目标文件路径（相对工作区路径或绝对路径）",
         "content": "写入的文件内容",
         "expected_file_exists": "可选审计：预期目标文件是否存在（区分创建 vs 覆盖）",
     },
     "file_edit": {
-        "path": "目标文件相对路径",
+        "path": "目标文件路径（相对工作区路径或绝对路径）",
         "oldString": "待替换的原文本，必须在文件中全局唯一",
         "newString": "替换后的新文本",
         "expected_file_line_count": "可选审计：预期修改前文件总行数",
@@ -227,15 +232,94 @@ PROPERTY_DESCRIPTIONS: dict[str, dict[str, str]] = {
         "allowed_tools": "可选的允许使用的工具列表",
     },
     "todo_update": {
-        "todos": [
-            {
-                "id": "任务项唯一标识, 如 todo-1",
-                "content": "任务规划步骤的具体内容",
-                "status": "当前步骤状态, 可选值：PENDING, IN_PROGRESS, COMPLETED,CANCELLED",
-            }
-        ]
+        "todos": "待更新的 TODO 任务项列表，每项包含 id（如 todo-1）、content（任务步骤内容）和 status（pending / in_progress / completed / cancelled）",
     },
 }
+
+
+def _is_null_branch(branch: Any) -> bool:
+    return isinstance(branch, dict) and branch == {"type": "null"}
+
+
+def _sanitize_schema_node(node: Any) -> Any:
+    """递归清洗 Pydantic v2 导出的 JSON Schema，使其兼容主流 OpenAI/第三方 Function Calling 网关：
+
+    1. 扁平化 `anyOf: [T, {"type": "null"}]` 为单类型 `T`，避免诱导模型对可选参数传 `null`
+       （宿主端 Zod 契约使用 `.optional()` 而非 `.nullable()`）；
+    2. 移除 `default: None`（与非空单类型冲突，严格网关会报 400）；
+    3. 清理冗余 `title` 与 `additionalProperties`。
+    """
+    if isinstance(node, list):
+        return [_sanitize_schema_node(item) for item in node]
+    if not isinstance(node, dict):
+        return node
+
+    cleaned: dict[str, Any] = {}
+    for k, v in node.items():
+        if k in ("title", "additionalProperties"):
+            continue
+        cleaned[k] = _sanitize_schema_node(v)
+
+    any_of = cleaned.get("anyOf")
+    if isinstance(any_of, list) and any(_is_null_branch(b) for b in any_of):
+        non_null = [b for b in any_of if not _is_null_branch(b)]
+        if len(non_null) == 1 and isinstance(non_null[0], dict):
+            cleaned.pop("anyOf", None)
+            merged = dict(non_null[0])
+            for k, v in cleaned.items():
+                if k == "default" and v is None:
+                    continue
+                merged[k] = v
+            cleaned = merged
+        else:
+            cleaned["anyOf"] = non_null
+            if cleaned.get("default") is None:
+                cleaned.pop("default", None)
+    elif "default" in cleaned and cleaned["default"] is None:
+        cleaned.pop("default", None)
+
+    return cleaned
+
+
+def _build_tool_schema_from_model(
+    capability: str,
+    model_cls: type[BaseModel] | None,
+    desc: str,
+) -> dict[str, Any]:
+    if model_cls is None:
+        return {
+            "type": "function",
+            "function": {
+                "name": capability,
+                "description": desc,
+                "parameters": {"type": "object", "properties": {}},
+            },
+        }
+
+    raw_schema = model_cls.model_json_schema()
+    raw_schema.pop("description", None)
+    schema = _sanitize_schema_node(raw_schema)
+
+    prop_descs = PROPERTY_DESCRIPTIONS.get(capability, {})
+    properties = schema.get("properties", {})
+    for prop_name, prop_val in properties.items():
+        if isinstance(prop_val, dict):
+            custom_desc = prop_descs.get(prop_name)
+            if (
+                "description" not in prop_val
+                and isinstance(custom_desc, str)
+                and custom_desc
+            ):
+                prop_val["description"] = custom_desc
+
+    return {
+        "type": "function",
+        "function": {
+            "name": capability,
+            "description": desc,
+            "parameters": schema,
+        },
+    }
 
 
 def generate_tool_schema(
@@ -244,37 +328,7 @@ def generate_tool_schema(
     """根据能力名称及其对应的 Pydantic 模型生成 OpenAI Function Calling 规范。"""
     model_cls = TOOL_PARAM_MODELS.get(capability)
     desc = description or TOOL_DESCRIPTIONS.get(capability, "")
-    if model_cls is None:
-        return {
-            "type": "function",
-            "function": {
-                "name": capability,
-                "description": desc,
-                "parameters": {"type": "object", "properties": {}},
-            },
-        }
-
-    schema = model_cls.model_json_schema()
-    schema.pop("title", None)
-    schema.pop("description", None)
-    schema.pop("additionalProperties", None)
-
-    prop_descs = PROPERTY_DESCRIPTIONS.get(capability, {})
-    properties = schema.get("properties", {})
-    for prop_name, prop_val in properties.items():
-        if isinstance(prop_val, dict):
-            prop_val.pop("title", None)
-            if "description" not in prop_val and prop_name in prop_descs:
-                prop_val["description"] = prop_descs[prop_name]
-
-    return {
-        "type": "function",
-        "function": {
-            "name": capability,
-            "description": desc,
-            "parameters": schema,
-        },
-    }
+    return _build_tool_schema_from_model(capability, model_cls, desc)
 
 
 def generate_local_tool_schema(
@@ -283,37 +337,7 @@ def generate_local_tool_schema(
     """根据本地能力名称及其对应的 Pydantic 模型生成 OpenAI Function Calling 规范。"""
     model_cls = LOCAL_TOOL_PARAM_MODELS.get(capability)
     desc = description or LOCAL_TOOL_DESCRIPTIONS.get(capability, "")
-    if model_cls is None:
-        return {
-            "type": "function",
-            "function": {
-                "name": capability,
-                "description": desc,
-                "parameters": {"type": "object", "properties": {}},
-            },
-        }
-
-    schema = model_cls.model_json_schema()
-    schema.pop("title", None)
-    schema.pop("description", None)
-    schema.pop("additionalProperties", None)
-
-    prop_descs = PROPERTY_DESCRIPTIONS.get(capability, {})
-    properties = schema.get("properties", {})
-    for prop_name, prop_val in properties.items():
-        if isinstance(prop_val, dict):
-            prop_val.pop("title", None)
-            if "description" not in prop_val and prop_name in prop_descs:
-                prop_val["description"] = prop_descs[prop_name]
-
-    return {
-        "type": "function",
-        "function": {
-            "name": capability,
-            "description": desc,
-            "parameters": schema,
-        },
-    }
+    return _build_tool_schema_from_model(capability, model_cls, desc)
 
 
 def generate_local_tool_schemas() -> dict[str, dict[str, Any]]:

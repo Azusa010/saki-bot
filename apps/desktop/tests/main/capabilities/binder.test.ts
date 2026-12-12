@@ -220,3 +220,34 @@ describe('defineBinder：多路径参数能力绑定 (如 filesystem_move)', () 
     expect(res.ok).toBe(true)
   })
 })
+
+describe('defineBinder：可选字段传入 null 时的容错剥离', () => {
+  const Schema = z.object({
+    query: z.string().min(1),
+    limit: z.number().int().positive().optional().default(10),
+    relativeRoot: z.string().optional()
+  })
+
+  const binder = defineBinder('test_null_strip', Schema, [
+    { field: 'relativeRoot', optional: true }
+  ])
+
+  it('可选字段传 null 时自动剥离并回落默认值', async () => {
+    const res = await binder({ query: 'hello', limit: null, relativeRoot: null })
+    expect(res).toEqual({
+      ok: true,
+      bound: {
+        args: { query: 'hello', limit: 10 },
+        paths: {}
+      }
+    })
+  })
+
+  it('必填字段传 null 仍返回 INVALID_ARGUMENT', async () => {
+    const res = await binder({ query: null })
+    expect(res.ok).toBe(false)
+    if (!res.ok) {
+      expect(res.code).toBe(ERROR_CODE.INVALID_ARGUMENT)
+    }
+  })
+})
