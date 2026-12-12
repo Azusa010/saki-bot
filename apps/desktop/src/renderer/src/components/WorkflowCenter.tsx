@@ -416,7 +416,7 @@ export function WorkflowCenter({ onCompleted }: WorkflowCenterProps): React.JSX.
 
         {/* 实时运行日志控制台 */}
         {logs.length > 0 && (
-          <div className="ascii-dot-grid rounded-2xl m3-squircle border border-border/60 bg-surface-lowest p-4">
+          <div className="ascii-dot-grid rounded-xl border border-border/70 bg-surface-lowest p-4">
             <div className="mb-2 font-mono text-[11px] uppercase tracking-[0.06em] text-muted-foreground">
               :: 实时执行日志
             </div>

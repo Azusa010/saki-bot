@@ -51,15 +51,10 @@ export function Composer(props: ComposerProps): React.JSX.Element {
     : '问点什么，或让它去读某份 PDF…'
 
   return (
-    <footer className={variant === 'inline' ? 'w-full' : 'shrink-0 px-6 pb-4 pt-1'}>
+    <footer className={variant === 'inline' ? 'w-full' : 'shrink-0 px-6 pb-4 pt-2'}>
       <div className={variant === 'inline' ? 'w-full' : 'mx-auto w-full max-w-[740px]'}>
-        <div
-          className={`composer-breath rounded-[26px] m3-squircle border border-border/60 bg-surface-container shadow-[var(--elevation-1)] transition-all duration-200 focus-within:border-gold/70 focus-within:bg-surface-high/60 ${running ? 'composer-breath--active' : ''}`}
-        >
-          <div className="flex items-start gap-2.5 px-4 pt-3">
-            <span aria-hidden="true" className="select-none pt-1 font-mono text-[13px] text-gold">
-              §
-            </span>
+        <div className="composer-surface rounded-2xl">
+          <div className="px-4 pt-3.5">
             <textarea
               ref={inputRef}
               rows={2}
@@ -73,18 +68,18 @@ export function Composer(props: ComposerProps): React.JSX.Element {
                   send()
                 }
               }}
-              className="block max-h-40 w-full resize-none border-0 bg-transparent py-1 text-[14px] leading-[1.68] text-foreground outline-none placeholder:text-muted-foreground"
+              className="block max-h-40 w-full resize-none border-0 bg-transparent py-0.5 text-[14px] leading-[1.65] text-foreground outline-none placeholder:text-muted-foreground/65"
             />
           </div>
 
-          <div className="mt-1 flex items-center justify-between gap-2 px-3 pb-2.5 pt-1">
+          <div className="mt-1.5 flex items-center justify-between gap-2 px-3 pb-3 pt-1">
             <div className="flex min-w-0 items-center gap-1">
               <button
                 type="button"
                 aria-label="扫描工作区里的 PDF"
                 title="扫描工作区里的 PDF"
                 onClick={props.onScan}
-                className="grid size-8 place-items-center rounded-full m3-state text-muted-foreground hover:bg-surface-highest/70 hover:text-foreground"
+                className="grid size-7 place-items-center rounded-md text-muted-foreground/80 transition-colors hover:bg-surface-container hover:text-foreground"
               >
                 <Plus size={15} />
               </button>
@@ -93,7 +88,7 @@ export function Composer(props: ComposerProps): React.JSX.Element {
                 aria-label="查看索引"
                 title="查看索引"
                 onClick={props.onOpenIndex}
-                className="grid size-8 place-items-center rounded-full m3-state text-muted-foreground hover:bg-surface-highest/70 hover:text-foreground"
+                className="grid size-7 place-items-center rounded-md text-muted-foreground/80 transition-colors hover:bg-surface-container hover:text-foreground"
               >
                 <Paperclip size={14} />
               </button>
@@ -102,16 +97,10 @@ export function Composer(props: ComposerProps): React.JSX.Element {
                 aria-label="运行诊断"
                 title="运行诊断"
                 onClick={props.onOpenDiagnostics}
-                className="grid size-8 place-items-center rounded-full m3-state text-muted-foreground hover:bg-surface-highest/70 hover:text-foreground"
+                className="grid size-7 place-items-center rounded-md text-muted-foreground/80 transition-colors hover:bg-surface-container hover:text-foreground"
               >
                 <FolderOpen size={14} />
               </button>
-              {activeBot && (
-                <span className="ml-1 inline-flex h-7 max-w-[168px] items-center gap-1.5 rounded-full bg-tonal px-2.5 font-mono text-[10.5px] text-tonal-foreground">
-                  <span className="leading-none">{activeBot.avatar || '◈'}</span>
-                  <span className="truncate">{activeBot.name}</span>
-                </span>
-              )}
               {onEngineChange && externalEngines.length > 0 ? (
                 <AgentEnginePicker
                   value={engineId}
@@ -136,7 +125,7 @@ export function Composer(props: ComposerProps): React.JSX.Element {
               <button
                 type="button"
                 onClick={onCancel}
-                className="h-9 shrink-0 rounded-full bg-tonal px-4 text-xs text-tonal-foreground"
+                className="h-7 shrink-0 rounded-lg border border-border bg-surface-high px-3 text-xs font-medium text-foreground transition-colors hover:bg-surface-highest"
               >
                 停止
               </button>
@@ -146,22 +135,10 @@ export function Composer(props: ComposerProps): React.JSX.Element {
                 disabled={running || value.trim().length === 0}
                 onClick={send}
                 aria-label={running ? '执行中' : '发送'}
-                className="inline-flex h-9 items-center gap-1.5 rounded-full m3-state bg-primary px-4 font-sans text-[12px] font-medium text-primary-foreground shadow-xs hover:shadow-[var(--elevation-1)] active:scale-95 disabled:bg-surface-highest disabled:text-muted-foreground/50 disabled:shadow-none"
+                title={running ? '执行中' : '发送 (Enter)'}
+                className="grid size-8 shrink-0 place-items-center rounded-lg bg-primary text-primary-foreground transition-opacity hover:opacity-90 active:opacity-80 disabled:bg-surface-high disabled:text-muted-foreground/40 disabled:opacity-100"
               >
-                {running ? (
-                  <>
-                    <AsciiSpinner />
-                    <span>处理中</span>
-                  </>
-                ) : (
-                  <>
-                    <span>发送</span>
-                    <span aria-hidden="true" className="font-mono text-[11px] opacity-70">
-                      ↵
-                    </span>
-                    <ArrowUp size={13} />
-                  </>
-                )}
+                {running ? <AsciiSpinner /> : <ArrowUp size={15} />}
               </button>
             )}
           </div>

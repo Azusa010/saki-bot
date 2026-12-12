@@ -376,7 +376,7 @@ export function PermissionCard({ permission, onDecide }: PermissionCardProps): R
       <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 h-24 bg-gradient-to-t from-background via-background/70 to-transparent" />
 
       <div className="pointer-events-none absolute inset-x-0 bottom-0 z-30 flex justify-center px-6">
-        <div className="pointer-events-auto w-full max-w-[740px] overflow-hidden rounded-t-[28px] m3-squircle border border-b-0 border-gold/50 bg-surface-high shadow-[var(--elevation-3)]">
+        <div className="pointer-events-auto w-full max-w-[740px] overflow-hidden rounded-t-xl border border-b-0 border-border-strong bg-popover shadow-[var(--elevation-3)]">
           <div className="border-b border-border/60 bg-surface-container px-5 pb-2 pt-2.5">
             <div className="mx-auto mb-1.5 h-1 w-9 rounded-full bg-muted-foreground/30" />
             <div className="flex items-center justify-between gap-2">

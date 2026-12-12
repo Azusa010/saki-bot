@@ -59,10 +59,10 @@ export function InspectorPane({
   return (
     <aside
       aria-label="辅助检查器"
-      className="flex w-[320px] shrink-0 flex-col border-l border-border/50 bg-surface-low"
+      className="flex w-[300px] shrink-0 flex-col border-l border-border/60 bg-surface-low"
     >
-      <div className="shrink-0 border-b border-border/50 p-2.5">
-        <div className="grid grid-cols-3 gap-1 rounded-full bg-surface-container p-1">
+      <div className="shrink-0 border-b border-border/60 p-2.5">
+        <div className="grid grid-cols-3 gap-1 rounded-lg bg-surface-container p-1">
           {tabs.map((item) => {
             const active = tab === item.id
             return (
@@ -71,9 +71,9 @@ export function InspectorPane({
                 type="button"
                 onClick={() => setTab(item.id)}
                 className={cn(
-                  'h-8 rounded-full m3-state font-mono text-[11px]',
+                  'h-7 rounded-md text-[12px] transition-colors',
                   active
-                    ? 'm3-pill-active bg-tonal font-medium text-tonal-foreground shadow-xs'
+                    ? 'bg-card font-medium text-foreground shadow-[var(--elevation-1)]'
                     : 'text-muted-foreground hover:text-foreground'
                 )}
               >
@@ -84,7 +84,7 @@ export function InspectorPane({
         </div>
       </div>
 
-      <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-3.5">
+      <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-3">
         {tab === 'exhibit' && (
           <>
             <AsciiArtExhibit
@@ -93,10 +93,8 @@ export function InspectorPane({
               plate={plate}
               onSelectPlate={onSelectPlate}
             />
-            <div className="space-y-1.5 rounded-2xl m3-squircle border border-border/40 bg-surface-container p-3.5">
-              <div className="font-mono text-[10px] uppercase tracking-[0.08em] text-gold">
-                :: ACTIVE COMPANION
-              </div>
+            <div className="space-y-1.5 rounded-xl border border-border/70 bg-card p-3">
+              <div className="text-[11px] font-medium text-muted-foreground">当前伴侣</div>
               <div className="text-[13px] font-medium text-foreground">
                 {activeBot ? `${activeBot.avatar || '◈'} ${activeBot.name}` : 'Saki Bot'}
               </div>
@@ -106,10 +104,8 @@ export function InspectorPane({
                 </p>
               )}
             </div>
-            <div className="space-y-1 rounded-2xl m3-squircle border border-border/40 bg-surface-container p-3.5">
-              <div className="font-mono text-[10px] uppercase tracking-[0.08em] text-muted-foreground">
-                :: WORKSPACE
-              </div>
+            <div className="space-y-1 rounded-xl border border-border/70 bg-card p-3">
+              <div className="text-[11px] font-medium text-muted-foreground">工作区路径</div>
               <div className="break-all font-mono text-[11px] text-foreground/85">
                 {workspace?.current || '尚未指定工作区'}
               </div>
@@ -119,20 +115,15 @@ export function InspectorPane({
 
         {tab === 'activity' && (
           <div className="space-y-2">
-            <div className="font-mono text-[10px] uppercase tracking-[0.08em] text-gold">
-              :: EXECUTION TRACE
-            </div>
+            <div className="text-[11px] font-medium text-muted-foreground">执行轨迹</div>
             {recentEvents.length === 0 ? (
               <AsciiEmptyState kind="trace" message="当前会话暂无工具执行轨迹。" />
             ) : (
               recentEvents.map((ev, idx) => (
-                <div
-                  key={idx}
-                  className="rounded-2xl m3-squircle border border-border/40 bg-surface-container p-3"
-                >
+                <div key={idx} className="rounded-xl border border-border/70 bg-card p-2.5">
                   <div className="flex items-center justify-between font-mono text-[10px] text-muted-foreground">
                     <span>
-                      <span aria-hidden="true" className="mr-1.5 text-muted-foreground/60">
+                      <span aria-hidden="true" className="mr-1.5 text-ink-faint/60">
                         {getTreeConnector(idx, recentEvents.length)}
                       </span>
                       {ev.type}
@@ -150,16 +141,14 @@ export function InspectorPane({
 
         {tab === 'facts' && (
           <div className="space-y-2">
-            <div className="font-mono text-[10px] uppercase tracking-[0.08em] text-gold">
-              :: GROUNDED FACTS
-            </div>
+            <div className="text-[11px] font-medium text-muted-foreground">本地文档依据</div>
             {facts.length === 0 ? (
               <AsciiEmptyState kind="facts" message="本轮对话尚未提取本地文档依据。" />
             ) : (
               facts.map((fact, idx) => (
                 <div
                   key={idx}
-                  className="rounded-2xl m3-squircle border border-border/40 bg-surface-container p-3 text-[12px]"
+                  className="rounded-xl border border-border/70 bg-card p-2.5 text-[12px]"
                 >
                   <p className="text-foreground/90">{fact.text}</p>
                   {fact.pageRefs.length > 0 && (
@@ -167,7 +156,7 @@ export function InspectorPane({
                       {fact.pageRefs.map((p) => (
                         <span
                           key={p}
-                          className="rounded-full bg-tonal px-2 py-0.5 font-mono text-[10px] text-tonal-foreground"
+                          className="rounded-md border border-border/60 bg-surface-container px-1.5 py-0.5 font-mono text-[10px] text-foreground/80"
                         >
                           p.{p}
                         </span>

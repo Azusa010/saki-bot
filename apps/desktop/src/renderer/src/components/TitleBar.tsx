@@ -15,7 +15,7 @@ export interface TitleBarProps {
 }
 
 /**
- * 自绘窗口顶栏：暗夜古典画册 × ASCII 艺术风格，
+ * 自绘窗口顶栏：现代极简桌面端风格，克制干净。
  * Windows 上的窗控钮由 titleBarOverlay 绘制，env(titlebar-area-*) 让拖拽区避开它们。
  */
 export function TitleBar({
@@ -24,12 +24,11 @@ export function TitleBar({
   inspectorOpen = false,
   onToggleInspector,
   effectiveTheme = 'dark',
-  onToggleTheme,
-  workspaceName
+  onToggleTheme
 }: TitleBarProps): React.JSX.Element {
   return (
     <header
-      className="flex h-[40px] shrink-0 select-none items-center justify-between gap-3 border-b border-border/50 bg-background/95 px-3"
+      className="flex h-[38px] shrink-0 select-none items-center justify-between gap-3 bg-background px-2.5"
       style={
         {
           WebkitAppRegion: 'drag',
@@ -46,24 +45,18 @@ export function TitleBar({
             aria-label={sidebarCollapsed ? '展开侧栏' : '折叠侧栏'}
             onClick={onToggleSidebar}
             style={{ WebkitAppRegion: 'no-drag' } as CSSProperties}
-            className="grid size-8 place-items-center rounded-full m3-state text-muted-foreground hover:bg-surface-container hover:text-foreground"
+            className="grid size-7 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-surface-container hover:text-foreground"
           >
-            {sidebarCollapsed ? <PanelLeftOpen size={16} /> : <PanelLeft size={16} />}
+            {sidebarCollapsed ? <PanelLeftOpen size={15} /> : <PanelLeft size={15} />}
           </button>
         )}
-        <span className="font-serif text-[15px] font-semibold tracking-[0.06em] text-foreground">
+        <span className="font-sans text-[12.5px] font-medium tracking-[-0.01em] text-foreground/85">
           {PRODUCT_NAME}
         </span>
       </div>
 
-      {workspaceName && (
-        <div className="hidden min-w-0 max-w-[260px] truncate rounded-full bg-surface-container px-3 py-1 font-mono text-[11px] text-muted-foreground md:block">
-          :: {workspaceName}
-        </div>
-      )}
-
       <div
-        className="flex shrink-0 items-center gap-1.5"
+        className="flex shrink-0 items-center gap-1"
         style={{ WebkitAppRegion: 'no-drag' } as CSSProperties}
       >
         {onToggleInspector && (
@@ -71,26 +64,26 @@ export function TitleBar({
             type="button"
             onClick={onToggleInspector}
             title="切换右侧检查器 (⌘I)"
+            aria-label="切换右侧检查器"
             className={cn(
-              'inline-flex h-7 items-center gap-1.5 rounded-full m3-state px-3 font-mono text-[11px]',
+              'grid size-7 place-items-center rounded-md transition-colors',
               inspectorOpen
-                ? 'm3-pill-active bg-tonal font-medium text-tonal-foreground'
+                ? 'bg-surface-high text-foreground'
                 : 'text-muted-foreground hover:bg-surface-container hover:text-foreground'
             )}
           >
-            <PanelRight size={13} />
-            <span>检查器 ⌘I</span>
+            <PanelRight size={14} />
           </button>
         )}
         {onToggleTheme && (
           <button
             type="button"
             onClick={onToggleTheme}
-            title="切换白昼象牙纸 / 暗夜黑曜石画册"
-            className="inline-flex h-7 items-center gap-1.5 rounded-full m3-state px-3 font-mono text-[11px] text-muted-foreground hover:bg-surface-container hover:text-foreground"
+            title={effectiveTheme === 'dark' ? '切换浅色模式' : '切换深色模式'}
+            aria-label={effectiveTheme === 'dark' ? '切换浅色模式' : '切换深色模式'}
+            className="grid size-7 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-surface-container hover:text-foreground"
           >
-            {effectiveTheme === 'dark' ? <Sun size={13} /> : <Moon size={13} />}
-            <span>{effectiveTheme === 'dark' ? '白昼画册' : '暗夜画册'}</span>
+            {effectiveTheme === 'dark' ? <Sun size={14} /> : <Moon size={14} />}
           </button>
         )}
       </div>
