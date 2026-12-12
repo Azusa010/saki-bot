@@ -350,12 +350,30 @@ def _native_decision(
         if not isinstance(name, str) or not name.strip():
             raise ModelCallFailed("工具调用缺少函数名")
         error = None
-        args = {}
+        args: dict[str, Any] = {}
         try:
-            parsed = json.loads(raw_args, parse_constant=_reject_json_constant)
-            if not isinstance(parsed, dict):
+            if raw_args is None:
+                args = {}
+            elif isinstance(raw_args, dict):
+                args = raw_args
+            elif isinstance(raw_args, str):
+                stripped = raw_args.strip()
+                if not stripped:
+                    args = {}
+                else:
+                    parsed = json.loads(stripped, parse_constant=_reject_json_constant)
+                    if isinstance(parsed, str):
+                        parsed = json.loads(
+                            parsed, parse_constant=_reject_json_constant
+                        )
+                    if parsed is None:
+                        args = {}
+                    elif not isinstance(parsed, dict):
+                        raise TypeError("Arguments must be a JSON object")
+                    else:
+                        args = parsed
+            else:
                 raise TypeError("Arguments must be a JSON object")
-            args = parsed
         except (ValueError, TypeError):
             error = "工具入参不是合法 JSON 对象。请检查工具参数后重新调用。"
 
