@@ -64,11 +64,8 @@ function AssistantMessage({
         <MarkdownContent content={bodyText} />
 
         {facts.length > 0 && (
-          <div className="border-t border-dashed border-border pt-2.5">
-            <p className="m-0 mb-1.5 flex items-center gap-1.5 text-[10.5px] text-muted-foreground">
-              <span aria-hidden="true" className="font-mono text-gold">
-                ::
-              </span>
+          <div className="border-t border-border/60 pt-2.5">
+            <p className="m-0 mb-1.5 text-[11px] font-medium text-muted-foreground">
               以下结论来自本地文件，可逐条核对
             </p>
             <ul className="m-0 list-none space-y-1 p-0 text-[12.5px] text-muted-foreground">
@@ -78,7 +75,7 @@ function AssistantMessage({
                   {fact.pageRefs.map((page) => (
                     <span
                       key={page}
-                      className="inline-flex rounded-full bg-tonal px-2 py-0.5 font-mono text-[10px] text-tonal-foreground"
+                      className="inline-flex rounded-md border border-border/60 bg-surface-container px-1.5 py-0.5 font-mono text-[10px] text-foreground/80"
                     >
                       p.{page}
                     </span>
@@ -95,7 +92,7 @@ function AssistantMessage({
 
 function AssistantAvatar({ streaming = false }: { streaming?: boolean }): React.JSX.Element {
   return (
-    <div className="mt-0.5 grid size-7 shrink-0 place-items-center rounded-full bg-tonal font-mono text-[12px] text-tonal-foreground shadow-xs">
+    <div className="mt-0.5 grid size-6 shrink-0 place-items-center rounded-md border border-border/70 bg-surface-low font-mono text-[11px] text-foreground">
       {streaming ? <AsciiSpinner /> : <span aria-hidden="true">◈</span>}
     </div>
   )
@@ -225,7 +222,7 @@ export function MessageStream({
                   >
                     <div
                       className={cn(
-                        'max-w-[82%] rounded-[22px] rounded-tr-[6px] bg-surface-high px-4 py-2.5 text-[14px] leading-relaxed text-foreground shadow-xs',
+                        'max-w-[82%] rounded-2xl rounded-br-sm border border-border/60 bg-surface-container px-4 py-2.5 text-[14px] leading-relaxed text-foreground',
                         flashSeq === message.seq && 'msg-flash'
                       )}
                     >
@@ -246,7 +243,7 @@ export function MessageStream({
                   <article className="flex items-start gap-3">
                     <AssistantAvatar />
                     <div className="min-w-0 flex-1">
-                      <div className="mb-1 flex items-center gap-1.5 text-[11.5px] text-muted-foreground">
+                      <div className="mb-1 flex items-center gap-1.5 text-[12px] text-muted-foreground">
                         <span className="font-medium text-foreground">{agentName}</span>
                       </div>
                       <AssistantMessage
@@ -268,7 +265,7 @@ export function MessageStream({
             {waiting && typedMessage === null && (
               <>
                 <div className="flex justify-end">
-                  <div className="max-w-[82%] rounded-[22px] rounded-tr-[6px] bg-surface-high px-4 py-2.5 text-[14px] leading-relaxed text-foreground shadow-xs">
+                  <div className="max-w-[82%] rounded-2xl rounded-br-sm border border-border/60 bg-surface-container px-4 py-2.5 text-[14px] leading-relaxed text-foreground">
                     {pendingText}
                   </div>
                 </div>

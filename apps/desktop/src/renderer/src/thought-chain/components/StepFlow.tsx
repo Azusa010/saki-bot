@@ -1,22 +1,9 @@
 import { useState } from 'react'
+import { Check, ChevronRight, Clock, X } from 'lucide-react'
 import { AsciiSpinner } from '@renderer/components/AsciiPrimitives'
-import { ASCII_STATUS_GLYPHS, getTreeConnector } from '@renderer/lib/ascii-micro'
 import { summarizeFlowLines, type FlowLine } from '../flow'
 import { cn } from '@renderer/lib/utils'
 import { RawSpanDialog } from './RawSpanDialog'
-
-const GLYPHS = {
-  success: ASCII_STATUS_GLYPHS.success,
-  pending: '◷',
-  failed: ASCII_STATUS_GLYPHS.failed
-} as const
-
-const ICON_TONE: Record<FlowLine['status'], string> = {
-  success: 'text-muted-foreground/60',
-  running: 'text-gold',
-  pending: 'text-warning',
-  failed: 'text-destructive'
-}
 
 export interface StepFlowProps {
   lines: FlowLine[]
@@ -24,9 +11,22 @@ export interface StepFlowProps {
   className?: string
 }
 
+function StepStatusIcon({ status }: { status: FlowLine['status'] }): React.JSX.Element {
+  if (status === 'running') {
+    return <AsciiSpinner className="text-[11px] text-foreground/80" />
+  }
+  if (status === 'failed') {
+    return <X size={11} className="text-destructive/85" strokeWidth={2.2} />
+  }
+  if (status === 'pending') {
+    return <Clock size={11} className="text-warning/85" />
+  }
+  return <Check size={11} className="text-muted-foreground/60" strokeWidth={2.2} />
+}
+
 /**
- * 执行叙述：支持执行中自动展开、出正文或完成后自动折叠为轻量摘要胶囊，
- * 随时可点击展开查看每轮独立思考（首次思考与工具后思考）与工具原始载荷。
+ * 执行叙述：支持执行中自动展开、出正文或完成后自动折叠为轻量摘要行，
+ * 随时可点击展开查看每轮独立思考与工具原始载荷。
  */
 export function StepFlow({
   lines,
@@ -43,101 +43,94 @@ export function StepFlow({
   const summaryText = summarizeFlowLines(lines, autoExpand)
 
   return (
-    <div className={cn('mb-2.5 flex flex-col items-start', className)}>
+    <div className={cn('mb-2 flex w-full flex-col items-start', className)}>
       <button
         type="button"
         aria-expanded={expanded}
         onClick={() => setUserOverride(!expanded)}
-        className="inline-flex max-w-full items-center gap-2 rounded-full m3-state bg-surface-container/70 px-3 py-1 font-mono text-[11px] text-muted-foreground hover:bg-surface-high hover:text-foreground"
+        className="-ml-1.5 inline-flex max-w-full items-center gap-1.5 rounded-md px-1.5 py-1 text-[12px] text-muted-foreground transition-colors hover:bg-surface-container/70 hover:text-foreground"
       >
         {autoExpand ? (
-          <AsciiSpinner className="text-gold" />
+          <AsciiSpinner className="shrink-0 text-[11px] text-foreground/75" />
         ) : (
-          <span aria-hidden="true" className="text-gold">
-            {expanded ? '▾' : '▸'}
-          </span>
+          <ChevronRight
+            size={13}
+            className={cn(
+              'shrink-0 text-muted-foreground/70 transition-transform duration-150',
+              expanded && 'rotate-90'
+            )}
+          />
         )}
-        <span className="truncate">{summaryText}</span>
+        <span className="truncate font-sans tabular-nums">{summaryText}</span>
       </button>
 
       {expanded && (
-        <div className="mt-1.5 flex w-full flex-col gap-0.5 pl-1">
-          {lines.map((line, idx) => {
-            const isThought = line.step.type === 'thought'
-            const hasFullThought =
-              line.step.type === 'thought' && line.step.thinkingText.trim().length > 0
-            const hasRaw = line.step.rawPayload !== undefined
-            const clickable = isThought ? hasFullThought : hasRaw
-            const isThoughtOpen = isThought && expandedThoughtId === line.id
+        <div className="scroller mt-1.5 max-h-[260px] w-full overflow-y-auto rounded-xl border border-border/50 bg-surface-low/60 px-3 py-2">
+          <div className="ml-1 flex flex-col gap-0.5 border-l border-border/60 pl-3">
+            {lines.map((line) => {
+              const isThought = line.step.type === 'thought'
+              const hasFullThought =
+                line.step.type === 'thought' && line.step.thinkingText.trim().length > 0
+              const hasRaw = line.step.rawPayload !== undefined
+              const clickable = isThought ? hasFullThought : hasRaw
+              const isThoughtOpen = isThought && expandedThoughtId === line.id
+              const showCap =
+                line.cap !== undefined && line.cap !== 'thinking' && !line.text.includes(line.cap)
 
-            return (
-              <div key={line.id} className="flex flex-col">
-                <div
-                  role={clickable ? 'button' : undefined}
-                  title={
-                    isThought
-                      ? hasFullThought
-                        ? '展开或收起完整思考'
-                        : undefined
-                      : hasRaw
-                        ? '查看这一步的原始参数'
-                        : undefined
-                  }
-                  onClick={
-                    clickable
-                      ? () => {
-                          if (isThought) {
-                            setExpandedThoughtId((prev) => (prev === line.id ? null : line.id))
-                          } else {
-                            setInspect(line)
+              return (
+                <div key={line.id} className="flex flex-col">
+                  <div
+                    role={clickable ? 'button' : undefined}
+                    title={
+                      isThought
+                        ? hasFullThought
+                          ? '展开或收起完整思考'
+                          : undefined
+                        : hasRaw
+                          ? '查看这一步的原始参数'
+                          : undefined
+                    }
+                    onClick={
+                      clickable
+                        ? () => {
+                            if (isThought) {
+                              setExpandedThoughtId((prev) => (prev === line.id ? null : line.id))
+                            } else {
+                              setInspect(line)
+                            }
                           }
-                        }
-                      : undefined
-                  }
-                  className={cn(
-                    'flex items-start gap-2 text-[13px] leading-[1.75] text-foreground/90',
-                    line.status === 'running' &&
-                      '-mx-2 rounded-full bg-linear-to-r from-info/10 to-transparent px-2',
-                    clickable && 'cursor-pointer hover:text-foreground'
-                  )}
-                >
-                  {lines.length > 1 && (
-                    <span
-                      aria-hidden="true"
-                      className="mt-[6px] shrink-0 font-mono text-[10px] leading-none text-muted-foreground/45"
-                    >
-                      {getTreeConnector(idx, lines.length)}
-                    </span>
-                  )}
-                  <span
+                        : undefined
+                    }
                     className={cn(
-                      'mt-[5px] w-[1.2ch] shrink-0 text-center font-mono text-[11px] leading-none',
-                      ICON_TONE[line.status]
+                      'flex items-center gap-2 rounded-md px-1.5 py-1 text-[12px] leading-[1.55] transition-colors',
+                      line.status === 'running'
+                        ? 'bg-surface-container/70 text-foreground'
+                        : line.status === 'failed'
+                          ? 'text-foreground/85'
+                          : 'text-muted-foreground',
+                      clickable &&
+                        'cursor-pointer hover:bg-surface-container/60 hover:text-foreground'
                     )}
                   >
-                    {line.status === 'running' ? (
-                      <AsciiSpinner />
-                    ) : (
-                      <span aria-hidden="true">{GLYPHS[line.status]}</span>
+                    <span className="grid size-3.5 shrink-0 place-items-center">
+                      <StepStatusIcon status={line.status} />
+                    </span>
+                    <span className="min-w-0 flex-1 truncate">{line.text}</span>
+                    {showCap && (
+                      <code className="shrink-0 font-mono text-[10px] leading-none text-muted-foreground/45">
+                        {line.cap}
+                      </code>
                     )}
-                  </span>
-                  <span className={cn('min-w-0', line.status === 'failed' && 'text-foreground')}>
-                    {line.text}
-                  </span>
-                  {line.cap !== undefined && (
-                    <code className="ml-auto shrink-0 self-center pl-2.5 font-mono text-[9.5px] leading-none text-muted-foreground/50">
-                      {line.cap}
-                    </code>
+                  </div>
+                  {isThoughtOpen && line.step.type === 'thought' && (
+                    <div className="mb-1 ml-5 mt-0.5 whitespace-pre-wrap rounded-lg border border-border/50 bg-surface-container/50 px-2.5 py-1.5 font-mono text-[11px] leading-relaxed text-muted-foreground">
+                      {line.step.thinkingText}
+                    </div>
                   )}
                 </div>
-                {isThoughtOpen && line.step.type === 'thought' && (
-                  <div className="mb-1.5 ml-6 mt-1 whitespace-pre-wrap rounded-xl bg-surface-container/60 px-3 py-2 font-mono text-[11.5px] leading-relaxed text-muted-foreground">
-                    {line.step.thinkingText}
-                  </div>
-                )}
-              </div>
-            )
-          })}
+              )
+            })}
+          </div>
         </div>
       )}
 

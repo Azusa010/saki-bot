@@ -22,14 +22,14 @@ export const THEME_ARGV_PREFIX = '--pa-theme='
 
 /** 窗口底色。必须与 app.css 的 --background 同值，否则首帧会闪一下。 */
 export const WINDOW_BACKGROUNDS: Record<EffectiveTheme, string> = {
-  light: '#f5f1e8',
-  dark: '#0a0908'
+  light: '#fbfbfc',
+  dark: '#0d0e11'
 }
 
 /** Windows 自绘标题栏的系统窗控钮配色（height 由窗口创建处固定传 40）。 */
 export const TITLE_BAR_OVERLAYS: Record<EffectiveTheme, { color: string; symbolColor: string }> = {
-  light: { color: '#f5f1e8', symbolColor: '#4b463d' },
-  dark: { color: '#0a0908', symbolColor: '#c6af84' }
+  light: { color: '#fbfbfc', symbolColor: '#525866' },
+  dark: { color: '#0d0e11', symbolColor: '#949aa6' }
 }
 
 /** 外观视图：preference 是用户的持久化选择，effective 是当前真正生效的值。 */

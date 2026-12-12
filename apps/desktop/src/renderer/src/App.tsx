@@ -403,7 +403,6 @@ function App(): React.JSX.Element {
 
   return (
     <ErrorBoundary>
-      <div className="film-grain-overlay" aria-hidden="true" />
       <div className="flex h-screen w-full flex-col overflow-hidden bg-background text-foreground">
         <TitleBar
           sidebarCollapsed={sidebarCollapsed}

@@ -79,185 +79,186 @@
   --radius-3xl: 2rem;
 }
 
-/* ── 白昼象牙纸画册（Light · Material 3 Tonal） ── */
+/* ── 浅色主题（Light · 现代极简中性灰阶） ── */
 :root {
   color-scheme: light;
 
-  --radius: 1rem;
+  --radius: 0.75rem;
 
-  --background: #f5f1e8;
-  --foreground: #171512;
-  --card: #f8f4ec;
-  --card-foreground: #171512;
-  --popover: #fbf8f1;
-  --popover-foreground: #171512;
+  --background: #fbfbfc;
+  --foreground: #111214;
+  --card: #ffffff;
+  --card-foreground: #111214;
+  --popover: #ffffff;
+  --popover-foreground: #111214;
 
-  --primary: #171512;
-  --primary-foreground: #f5f1e8;
-  --secondary: #ede7da;
-  --secondary-foreground: #171512;
-  --muted: #ede7da;
-  --muted-foreground: #5e584e;
-  --accent: #e5dec9;
-  --accent-foreground: #171512;
-  --destructive: #a63a32;
-  --destructive-foreground: #fbf8f1;
+  --primary: #18181b;
+  --primary-foreground: #fafafa;
+  --secondary: #f3f4f6;
+  --secondary-foreground: #111214;
+  --muted: #f3f4f6;
+  --muted-foreground: #5c616b;
+  --accent: #eceef2;
+  --accent-foreground: #111214;
+  --destructive: #c83e37;
+  --destructive-foreground: #ffffff;
 
-  --border: #e0d9ca;
-  --input: #cfc5b4;
-  --ring: #8c7244;
+  --border: #e5e7eb;
+  --input: #d4d8df;
+  --ring: #525866;
 
-  --success: #2c6b4b;
-  --success-foreground: #f2f9f5;
-  --warning: #9a631d;
-  --warning-foreground: #fdf7ec;
-  --info: #8c7244;
-  --info-foreground: #fbf8f1;
+  --success: #1f7a4c;
+  --success-foreground: #f2fbf6;
+  --warning: #b4690e;
+  --warning-foreground: #fffaf0;
+  --info: #4f5b70;
+  --info-foreground: #ffffff;
 
-  --code-bg: #ece5d7;
-  --overlay: rgba(23, 21, 18, 0.48);
+  --code-bg: #f4f5f7;
+  --overlay: rgba(15, 17, 21, 0.45);
 
-  --gold: #8c7244;
-  --gold-soft: #ece3d2;
-  --surface-2: #ede7da;
-  --border-strong: #3a352c;
+  --gold: #4f5b70;
+  --gold-soft: #eef0f4;
+  --surface-2: #f5f6f8;
+  --border-strong: #c8cdd6;
 
-  --surface-lowest: #fdfbf7;
-  --surface-low: #f0ebe0;
-  --surface-container: #eae3d4;
-  --surface-high: #e3dbc9;
-  --surface-highest: #dbd2bd;
-  --tonal: #e8dec9;
-  --tonal-foreground: #2a2215;
+  --surface-lowest: #ffffff;
+  --surface-low: #f7f8fa;
+  --surface-container: #f1f2f5;
+  --surface-high: #e8eaef;
+  --surface-highest: #dfe2e8;
+  --tonal: #e8eaf0;
+  --tonal-foreground: #181a1f;
 
-  --elevation-1: 0 1px 2px rgba(23, 21, 18, 0.06), 0 1px 3px 1px rgba(23, 21, 18, 0.04);
-  --elevation-2: 0 2px 6px 2px rgba(23, 21, 18, 0.06), 0 1px 2px rgba(23, 21, 18, 0.08);
-  --elevation-3: 0 6px 16px 4px rgba(23, 21, 18, 0.08), 0 2px 6px rgba(23, 21, 18, 0.08);
+  --elevation-1: 0 1px 2px rgba(17, 18, 20, 0.04), 0 1px 3px rgba(17, 18, 20, 0.03);
+  --elevation-2: 0 4px 12px rgba(17, 18, 20, 0.06), 0 1px 3px rgba(17, 18, 20, 0.04);
+  --elevation-3: 0 12px 28px rgba(17, 18, 20, 0.1), 0 2px 6px rgba(17, 18, 20, 0.05);
   --ease-m3-standard: cubic-bezier(0.2, 0, 0, 1);
-  --ease-m3-expressive: cubic-bezier(0.34, 1.32, 0.64, 1);
+  --ease-m3-expressive: cubic-bezier(0.22, 1, 0.36, 1);
 
-  --scrollbar-thumb: #ada596;
-  --scrollbar-track: #ede7da;
+  --scrollbar-thumb: #cfd4dc;
+  --scrollbar-track: transparent;
 
   /* 旧变量兼容别名 */
-  --paper-warm: #f8f4ec;
-  --mint: #8c7244;
-  --mint-deep: #6e5730;
-  --mint-tint: #ece3d2;
-  --mint-line: #d4c4a4;
-  --amber-strong: #9a631d;
-  --amber-tint: #fdf7ec;
-  --amber-line: #e4c797;
+  --paper-warm: #ffffff;
+  --mint: #4f5b70;
+  --mint-deep: #374151;
+  --mint-tint: #eef0f4;
+  --mint-line: #d4d8df;
+  --amber-strong: #b4690e;
+  --amber-tint: #fff8eb;
+  --amber-line: #f1d3a1;
 
-  /* 墨线：字符线的默认色（比 border 更淡，退到内容后面） */
-  --ink: #6b6457;
-  --ink-faint: #a8a093;
-  /* 朱砂印：只给印章与极少数「落款」用 */
-  --seal: #a8402f;
-  --seal-soft: #f6e6e1;
-  /* 月白：夜色里的冷调点睛，与泥金形成冷暖对位 */
-  --moon: #5d7a8c;
+  /* 单色 ASCII 墨线与克制点缀 */
+  --ink: #6b7280;
+  --ink-faint: #9ca3af;
+  --seal: #c2413a;
+  --seal-soft: #fdf2f2;
+  --moon: #64748b;
 }
 
-/* ── 暗夜黑曜石画册（Dark · Material 3 Tonal） ── */
+/* ── 深色主题（Dark · Linear 石墨暗夜） ── */
 .dark {
   color-scheme: dark;
 
-  --radius: 1rem;
+  --radius: 0.75rem;
 
-  --background: #0a0908;
-  --foreground: #efece6;
-  --card: #141310;
-  --card-foreground: #efece6;
-  --popover: #141310;
-  --popover-foreground: #efece6;
+  --background: #0d0e11;
+  --foreground: #f1f2f4;
+  --card: #131519;
+  --card-foreground: #f1f2f4;
+  --popover: #16181d;
+  --popover-foreground: #f1f2f4;
 
-  --primary: #efece6;
-  --primary-foreground: #0a0908;
-  --secondary: #171512;
-  --secondary-foreground: #efece6;
-  --muted: #171512;
-  --muted-foreground: #9c9487;
-  --accent: #1f1c18;
-  --accent-foreground: #efece6;
-  --destructive: #d97a73;
+  --primary: #f1f2f4;
+  --primary-foreground: #0d0e11;
+  --secondary: #181a20;
+  --secondary-foreground: #f1f2f4;
+  --muted: #181a20;
+  --muted-foreground: #949aa6;
+  --accent: #1f2229;
+  --accent-foreground: #f1f2f4;
+  --destructive: #e06c65;
   --destructive-foreground: #1a0b0a;
 
-  --border: #26231e;
-  --input: #36312b;
-  --ring: #c6af84;
+  --border: #23262e;
+  --input: #2e323c;
+  --ring: #8e97a8;
 
-  --success: #7fb696;
-  --success-foreground: #0b1f14;
-  --warning: #d9b06a;
-  --warning-foreground: #231908;
-  --info: #c6af84;
-  --info-foreground: #0a0908;
+  --success: #5cb88a;
+  --success-foreground: #081c12;
+  --warning: #dfb063;
+  --warning-foreground: #1f1606;
+  --info: #a1adc2;
+  --info-foreground: #0d0e11;
 
-  --code-bg: #141310;
-  --overlay: rgba(5, 4, 4, 0.78);
+  --code-bg: #131519;
+  --overlay: rgba(5, 6, 8, 0.76);
 
-  --gold: #c6af84;
-  --gold-soft: #1d1912;
-  --surface-2: #0e0d0b;
-  --border-strong: #47423a;
+  --gold: #a1adc2;
+  --gold-soft: #1b1e26;
+  --surface-2: #111317;
+  --border-strong: #363a45;
 
-  --surface-lowest: #070605;
-  --surface-low: #12110f;
-  --surface-container: #181613;
-  --surface-high: #211e1a;
-  --surface-highest: #2a2621;
-  --tonal: #2b2419;
-  --tonal-foreground: #ead9b7;
+  --surface-lowest: #090a0c;
+  --surface-low: #111317;
+  --surface-container: #17191f;
+  --surface-high: #1e2129;
+  --surface-highest: #262a34;
+  --tonal: #232732;
+  --tonal-foreground: #eef0f5;
 
-  --elevation-1: 0 1px 3px rgba(0, 0, 0, 0.42), 0 1px 2px rgba(0, 0, 0, 0.32);
-  --elevation-2: 0 3px 8px 2px rgba(0, 0, 0, 0.46), 0 1px 3px rgba(0, 0, 0, 0.34);
-  --elevation-3: 0 8px 24px 4px rgba(0, 0, 0, 0.56), 0 2px 8px rgba(0, 0, 0, 0.4);
+  --elevation-1: 0 1px 2px rgba(0, 0, 0, 0.36), 0 1px 3px rgba(0, 0, 0, 0.24);
+  --elevation-2: 0 4px 14px rgba(0, 0, 0, 0.44), 0 1px 3px rgba(0, 0, 0, 0.28);
+  --elevation-3: 0 12px 32px rgba(0, 0, 0, 0.56), 0 2px 8px rgba(0, 0, 0, 0.36);
   --ease-m3-standard: cubic-bezier(0.2, 0, 0, 1);
-  --ease-m3-expressive: cubic-bezier(0.34, 1.32, 0.64, 1);
+  --ease-m3-expressive: cubic-bezier(0.22, 1, 0.36, 1);
 
-  --scrollbar-thumb: #3e3a33;
-  --scrollbar-track: #0e0d0b;
+  --scrollbar-thumb: #2f333d;
+  --scrollbar-track: transparent;
 
-  --paper-warm: #141310;
-  --mint: #c6af84;
-  --mint-deep: #d9c59f;
-  --mint-tint: #1d1912;
-  --mint-line: #47423a;
-  --amber-strong: #d9b06a;
-  --amber-tint: #231908;
-  --amber-line: #543e18;
+  --paper-warm: #131519;
+  --mint: #a1adc2;
+  --mint-deep: #c4cddc;
+  --mint-tint: #1b1e26;
+  --mint-line: #363a45;
+  --amber-strong: #dfb063;
+  --amber-tint: #221a0c;
+  --amber-line: #4d3b1b;
 
-  --ink: #8f8778;
-  --ink-faint: #5a544a;
-  --seal: #d2736a;
-  --seal-soft: #2a1513;
-  --moon: #8fa9b8;
+  --ink: #8b92a1;
+  --ink-faint: #525866;
+  --seal: #e06c65;
+  --seal-soft: #2a1514;
+  --moon: #7c8fa6;
 }
 
-/* ── 现代 CSS 滚动条 (customize-scrollbar-color-and-thickness) ── */
+/* ── 现代 CSS 滚动条：默认极轻，避免侧栏出现粗硬灰条 ── */
 .scroller,
 * {
-  scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+  scrollbar-color: transparent transparent;
   scrollbar-width: thin;
 }
 
+.scroller:hover,
+*:hover {
+  scrollbar-color: var(--scrollbar-thumb) transparent;
+}
+
 @supports not (scrollbar-color: auto) {
-  .scroller,
-  * {
-    scrollbar-width: auto;
-  }
   ::-webkit-scrollbar {
-    width: 8px;
-    height: 8px;
+    width: 6px;
+    height: 6px;
   }
   ::-webkit-scrollbar-thumb {
-    background: var(--scrollbar-thumb);
-    border: 2px solid var(--scrollbar-track);
+    background: transparent;
     border-radius: 9999px;
   }
+  *:hover::-webkit-scrollbar-thumb {
+    background: var(--scrollbar-thumb);
+  }
   ::-webkit-scrollbar-track {
-    background: var(--scrollbar-track);
+    background: transparent;
   }
   ::-webkit-scrollbar-corner {
     background: transparent;
@@ -315,42 +316,60 @@
   }
 }
 
-/* ── 极轻胶片与典藏纸纤维颗粒叠层 ── */
-.film-grain-overlay {
-  position: fixed;
-  inset: 0;
-  pointer-events: none;
-  z-index: 9999;
-  opacity: 0.024;
-  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='fg'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23fg)'/%3E%3C/svg%3E");
+/* ── 无边框 ASCII 画布边缘羽化：字符山水自然融进背景 ── */
+.ascii-fade-mask {
+  -webkit-mask-image:
+    linear-gradient(to right, transparent 0%, black 10%, black 90%, transparent 100%),
+    linear-gradient(to bottom, transparent 0%, black 14%, black 86%, transparent 100%);
+  -webkit-mask-composite: source-in;
+  mask-image:
+    linear-gradient(to right, transparent 0%, black 10%, black 90%, transparent 100%),
+    linear-gradient(to bottom, transparent 0%, black 14%, black 86%, transparent 100%);
+  mask-composite: intersect;
 }
 
-/* ── Material Design 3 几何与状态层 ── */
-.m3-squircle {
-  corner-shape: squircle;
+/* ── 主输入台质感：微妙顶部高光线 + 深邃弥散投影 ── */
+.composer-surface {
+  background-color: var(--card);
+  border: 1px solid color-mix(in oklab, var(--border) 90%, transparent);
+  box-shadow:
+    inset 0 1px 0 color-mix(in oklab, var(--foreground) 5%, transparent),
+    0 6px 24px -6px rgba(0, 0, 0, 0.08),
+    0 1px 2px rgba(0, 0, 0, 0.04);
+  transition:
+    border-color 150ms var(--ease-m3-standard),
+    box-shadow 180ms var(--ease-m3-standard);
 }
 
+.dark .composer-surface {
+  background-color: color-mix(in oklab, var(--surface-low) 92%, var(--surface-container));
+  border-color: color-mix(in oklab, var(--foreground) 10%, transparent);
+  box-shadow:
+    inset 0 1px 0 color-mix(in oklab, var(--foreground) 6%, transparent),
+    0 14px 38px -12px rgba(0, 0, 0, 0.62),
+    0 1px 2px rgba(0, 0, 0, 0.4);
+}
+
+.composer-surface:focus-within {
+  border-color: color-mix(in oklab, var(--foreground) 22%, transparent);
+}
+
+/* ── 极简点阵底纹（仅给检查器小展品容器使用） ── */
+.ascii-dot-grid {
+  background-image: radial-gradient(
+    color-mix(in oklab, var(--foreground) 6%, transparent) 1px,
+    transparent 1px
+  );
+  background-size: 14px 14px;
+}
+
+/* ── 交互状态微过渡 ── */
 .m3-state {
   transition:
-    background-color 180ms var(--ease-m3-standard),
-    border-color 180ms var(--ease-m3-standard),
-    color 180ms var(--ease-m3-standard),
-    box-shadow 200ms var(--ease-m3-standard),
-    transform 180ms var(--ease-m3-expressive);
-}
-
-.m3-state:hover:not(:disabled) {
-  background-image: linear-gradient(
-    color-mix(in oklab, currentColor 8%, transparent),
-    color-mix(in oklab, currentColor 8%, transparent)
-  );
-}
-
-.m3-state:active:not(:disabled) {
-  background-image: linear-gradient(
-    color-mix(in oklab, currentColor 12%, transparent),
-    color-mix(in oklab, currentColor 12%, transparent)
-  );
+    background-color 140ms var(--ease-m3-standard),
+    border-color 140ms var(--ease-m3-standard),
+    color 140ms var(--ease-m3-standard),
+    box-shadow 160ms var(--ease-m3-standard);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -362,71 +381,6 @@
 @media (forced-colors: active) {
   .m3-pill-active {
     border: 1px solid Highlight;
-  }
-}
-
-.ascii-dot-grid {
-  background-image: radial-gradient(
-    color-mix(in oklab, var(--foreground) 7%, transparent) 1px,
-    transparent 1px
-  );
-  background-size: 16px 16px;
-}
-
-/* ── Google Ambient Craft：地平线微光与 4.5s 呼吸晕 ── */
-.ambient-horizon-glow {
-  background: radial-gradient(
-    ellipse 62% 52% at 50% 52%,
-    color-mix(in oklab, var(--gold) 14%, transparent) 0%,
-    color-mix(in oklab, var(--foreground) 5%, transparent) 42%,
-    transparent 74%
-  );
-  transition: background 600ms var(--ease-m3-standard);
-}
-
-.ambient-horizon-glow[data-mood='dusk'] {
-  background: radial-gradient(
-    ellipse 66% 54% at 50% 50%,
-    color-mix(in oklab, var(--gold) 22%, transparent) 0%,
-    color-mix(in oklab, var(--gold) 7%, transparent) 46%,
-    transparent 76%
-  );
-}
-
-.ambient-horizon-glow[data-mood='night'] {
-  background: radial-gradient(
-    ellipse 58% 50% at 50% 54%,
-    color-mix(in oklab, var(--gold) 12%, transparent) 0%,
-    color-mix(in oklab, var(--foreground) 6%, transparent) 44%,
-    transparent 74%
-  );
-}
-
-@keyframes ambient-breath {
-  0%,
-  100% {
-    box-shadow:
-      var(--elevation-1),
-      0 0 0 1px color-mix(in oklab, var(--gold) 22%, transparent),
-      0 0 22px -6px color-mix(in oklab, var(--gold) 16%, transparent);
-  }
-  50% {
-    box-shadow:
-      var(--elevation-2),
-      0 0 0 1px color-mix(in oklab, var(--gold) 44%, transparent),
-      0 0 32px -4px color-mix(in oklab, var(--gold) 28%, transparent);
-  }
-}
-
-.composer-breath:focus-within,
-.composer-breath--active {
-  animation: ambient-breath 4.5s ease-in-out infinite;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .composer-breath:focus-within,
-  .composer-breath--active {
-    animation: none;
   }
 }
 
@@ -444,6 +398,11 @@
     text-rendering: optimizeLegibility;
     -webkit-font-smoothing: antialiased;
     user-select: text;
+  }
+
+  ::selection {
+    background-color: color-mix(in oklab, var(--foreground) 16%, transparent);
+    color: var(--foreground);
   }
 }
 

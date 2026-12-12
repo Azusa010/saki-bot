@@ -38,24 +38,24 @@ export function ChatHeader({
   return (
     <header
       className={cn(
-        'flex h-12 shrink-0 items-center justify-between px-5 transition-colors duration-300',
+        'flex h-11 shrink-0 items-center justify-between px-4 transition-colors duration-200',
         showWelcome
           ? 'border-b border-transparent bg-transparent'
-          : 'border-b border-border/50 bg-background/85 backdrop-blur-sm'
+          : 'border-b border-border/50 bg-background/90 backdrop-blur-sm'
       )}
     >
-      <div className="flex min-w-0 items-center gap-2.5">
+      <div className="flex min-w-0 items-center gap-2">
         {activeBot && (
           <div className="relative">
             <button
               type="button"
               title="切换或编辑智能体伴侣"
               onClick={() => setPersonaMenuOpen((v) => !v)}
-              className="flex h-8 shrink-0 items-center gap-1.5 rounded-full m3-state bg-tonal px-3 font-mono text-[11.5px] font-medium text-tonal-foreground shadow-xs"
+              className="flex h-7 shrink-0 items-center gap-1.5 rounded-lg px-2 text-[12.5px] font-medium text-foreground/85 transition-colors hover:bg-surface-container hover:text-foreground"
             >
-              <span className="leading-none">{activeBot.avatar || '◈'}</span>
-              <span className="max-w-[132px] truncate font-medium">{activeBot.name}</span>
-              <ChevronDown size={12} />
+              <span className="font-mono text-[11px] leading-none text-muted-foreground">◈</span>
+              <span className="max-w-[132px] truncate">{activeBot.name}</span>
+              <ChevronDown size={12} className="text-muted-foreground/70" />
             </button>
 
             {personaMenuOpen && (
@@ -66,9 +66,9 @@ export function ChatHeader({
                   className="fixed inset-0 z-40 cursor-default"
                   onClick={() => setPersonaMenuOpen(false)}
                 />
-                <div className="absolute left-0 top-10 z-50 w-[248px] rounded-2xl m3-squircle border border-border/60 bg-surface-high p-2 shadow-[var(--elevation-3)]">
-                  <div className="px-3 pb-1.5 pt-0.5 font-mono text-[10px] tracking-[0.08em] text-muted-foreground">
-                    :: COMPANIONS
+                <div className="absolute left-0 top-9 z-50 w-[236px] rounded-xl border border-border/80 bg-popover p-1.5 shadow-[var(--elevation-3)]">
+                  <div className="px-2.5 pb-1 pt-1 text-[11px] font-medium text-muted-foreground">
+                    伴侣角色
                   </div>
                   {bots.map((bot, idx) => {
                     const isCurrent = bot.id === activeBot.id
@@ -80,31 +80,31 @@ export function ChatHeader({
                           setPersonaMenuOpen(false)
                           onSelectBot(bot)
                         }}
-                        className={`flex w-full items-center gap-2 rounded-xl m3-state px-3 py-2 text-left text-[12.5px] ${
+                        className={`flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-[12.5px] transition-colors ${
                           isCurrent
-                            ? 'm3-pill-active bg-tonal font-medium text-tonal-foreground'
-                            : 'text-foreground hover:bg-surface-highest/70'
+                            ? 'bg-surface-high font-medium text-foreground'
+                            : 'text-foreground/85 hover:bg-surface-container'
                         }`}
                       >
                         <span
                           aria-hidden="true"
-                          className="font-mono text-[10px] text-muted-foreground/60"
+                          className="font-mono text-[10px] text-ink-faint/60"
                         >
                           {getTreeConnector(idx, bots.length)}
                         </span>
-                        <span>{bot.avatar || '◈'}</span>
+                        <span className="font-mono text-[11px] text-muted-foreground">◈</span>
                         <span className="min-w-0 flex-1 truncate">{bot.name}</span>
                       </button>
                     )
                   })}
-                  <div className="my-1.5 border-t border-border/60" />
+                  <div className="my-1 border-t border-border/60" />
                   <button
                     type="button"
                     onClick={() => {
                       setPersonaMenuOpen(false)
                       onEditBot(activeBot)
                     }}
-                    className="flex w-full items-center justify-between rounded-xl m3-state px-3 py-1.5 font-mono text-[11px] text-muted-foreground hover:bg-surface-highest/70 hover:text-foreground"
+                    className="flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-[12px] text-muted-foreground transition-colors hover:bg-surface-container hover:text-foreground"
                   >
                     <span>编辑当前伴侣设定</span>
                   </button>
@@ -114,9 +114,9 @@ export function ChatHeader({
                       setPersonaMenuOpen(false)
                       onCreateBot()
                     }}
-                    className="flex w-full items-center gap-1.5 rounded-xl m3-state px-3 py-1.5 font-mono text-[11px] text-gold hover:bg-surface-highest/70"
+                    className="flex w-full items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[12px] text-foreground transition-colors hover:bg-surface-container"
                   >
-                    <Plus size={11} />
+                    <Plus size={12} />
                     <span>新建伴侣角色</span>
                   </button>
                 </div>
@@ -124,13 +124,14 @@ export function ChatHeader({
             )}
           </div>
         )}
-        <span className="font-mono text-muted-foreground">/</span>
-        <span className="truncate font-serif text-[14.5px] font-medium text-foreground">
-          {selected === null
-            ? !hasMessages
-              ? '新对话'
-              : activeBot?.name || '会话'
-            : selected.title}
+        <span className={cn('text-muted-foreground/40', showWelcome && 'sr-only')}>/</span>
+        <span
+          className={cn(
+            'truncate font-sans text-[13px] font-medium text-foreground/90',
+            showWelcome && 'sr-only'
+          )}
+        >
+          {selected?.title ?? (hasMessages ? activeBot?.name || '会话' : '新对话')}
         </span>
         {selected?.archivedAt && (
           <span className="shrink-0 rounded-full bg-surface-container px-2 py-0.5 font-mono text-[10px] text-muted-foreground">
@@ -138,14 +139,18 @@ export function ChatHeader({
           </span>
         )}
       </div>
-
-      <div className="flex shrink-0 items-center gap-1">
+      <div
+        className={cn(
+          'flex shrink-0 items-center gap-0.5 transition-opacity',
+          showWelcome && 'invisible'
+        )}
+      >
         <button
           type="button"
           aria-label="导出本轮记录"
           title="复制本轮记录为 Markdown"
           onClick={onExport}
-          className="grid size-9 place-items-center rounded-full m3-state text-muted-foreground hover:bg-surface-high hover:text-foreground"
+          className="grid size-7 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-surface-container hover:text-foreground"
         >
           <Share2 size={14} />
         </button>
@@ -162,9 +167,9 @@ export function ChatHeader({
               }
               setConversationMenuOpen((v) => !v)
             }}
-            className="grid size-9 place-items-center rounded-full m3-state text-muted-foreground hover:bg-surface-high hover:text-foreground disabled:cursor-not-allowed disabled:opacity-40"
+            className="grid size-7 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-surface-container hover:text-foreground disabled:cursor-not-allowed disabled:opacity-40"
           >
-            <Ellipsis size={16} />
+            <Ellipsis size={15} />
           </button>
           {conversationMenuOpen && selected !== null && (
             <>

@@ -7,7 +7,6 @@ import {
   type AsciiPlateKey
 } from '@renderer/lib/ascii-plates'
 import { resolveCircadianMood, type CircadianMood } from '@renderer/lib/circadian'
-import { AsciiRule, AsciiSeal } from './AsciiInk'
 import { cn } from '@renderer/lib/utils'
 
 export interface AsciiArtExhibitProps {
@@ -16,7 +15,7 @@ export interface AsciiArtExhibitProps {
   animated?: boolean
   mood?: CircadianMood
   onSelectPlate?: (plate: AsciiPlateKey) => void
-  /** hero 态是否题诗落款；窄容器下由调用方关掉 */
+  /** 兼容保留参数，现代极简画框默认不叠加竖排题诗 */
   inscription?: boolean
 }
 
@@ -33,8 +32,7 @@ export function AsciiArtExhibit({
   variant = 'hero',
   animated,
   mood,
-  onSelectPlate,
-  inscription = true
+  onSelectPlate
 }: AsciiArtExhibitProps): React.JSX.Element {
   const shouldAnimate = animated ?? variant === 'hero'
   const reducedMotion =
@@ -42,7 +40,7 @@ export function AsciiArtExhibit({
     typeof window.matchMedia === 'function' &&
     window.matchMedia('(prefers-reduced-motion: reduce)').matches
   const [paused, setPaused] = useState(() => reducedMotion)
-  const [containerWidth, setContainerWidth] = useState(1100)
+  const [containerWidth, setContainerWidth] = useState(680)
   const containerRef = useRef<HTMLDivElement | null>(null)
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
   const parallaxRef = useRef<HTMLDivElement | null>(null)
@@ -50,9 +48,9 @@ export function AsciiArtExhibit({
   const hoverRef = useRef<{ x: number; y: number } | null>(null)
   const activeMood = mood ?? resolveCircadianMood(new Date().getHours())
   const themeColorsRef = useRef<{ fg: string; gold: string; moon: string }>({
-    fg: '#efece6',
-    gold: '#c6af84',
-    moon: '#8fa9b8'
+    fg: '#f1f2f4',
+    gold: '#a1adc2',
+    moon: '#7c8fa6'
   })
 
   const meta = ASCII_PLATES[plate]
@@ -60,9 +58,9 @@ export function AsciiArtExhibit({
   const refreshThemeColors = useCallback(() => {
     if (typeof window === 'undefined' || typeof getComputedStyle !== 'function') return
     const styles = getComputedStyle(document.documentElement)
-    const fg = styles.getPropertyValue('--foreground').trim() || '#efece6'
-    const gold = styles.getPropertyValue('--gold').trim() || '#c6af84'
-    const moon = styles.getPropertyValue('--moon').trim() || '#8fa9b8'
+    const fg = styles.getPropertyValue('--foreground').trim() || '#f1f2f4'
+    const gold = styles.getPropertyValue('--gold').trim() || '#a1adc2'
+    const moon = styles.getPropertyValue('--moon').trim() || '#7c8fa6'
     themeColorsRef.current = { fg, gold, moon }
   }, [])
 
@@ -81,10 +79,10 @@ export function AsciiArtExhibit({
   }, [variant])
 
   const isShanshui = plate === 'shanshui'
-  const cols = isShanshui ? 240 : 76
-  const rows = isShanshui ? 68 : 20
-  const logicalW = isShanshui ? Math.max(640, Math.round(containerWidth)) : 562
-  const logicalH = isShanshui ? Math.round(Math.min(400, Math.max(260, logicalW * 0.34))) : 240
+  const cols = isShanshui ? 156 : 72
+  const rows = isShanshui ? 34 : 18
+  const logicalW = isShanshui ? Math.max(480, Math.round(containerWidth)) : 540
+  const logicalH = isShanshui ? Math.round(Math.min(188, Math.max(144, logicalW * 0.26))) : 172
   const cellW = logicalW / cols
   const cellH = logicalH / rows
 
@@ -180,22 +178,22 @@ export function AsciiArtExhibit({
   if (variant === 'mini') {
     const asciiText = renderAsciiPlate(plate, 0, 34, 10, null)
     return (
-      <div className="rounded-2xl m3-squircle border border-border/50 bg-surface-container p-2 shadow-[var(--elevation-1)]">
-        <div className="ascii-dot-grid relative overflow-hidden rounded-xl bg-surface-lowest px-2.5 py-3">
+      <div className="rounded-xl border border-border/70 bg-card p-2">
+        <div className="ascii-dot-grid relative overflow-hidden rounded-lg border border-border/40 bg-surface-lowest px-2.5 py-3">
           <pre
             aria-label={`${meta.no} ${meta.zh}`}
-            className="m-0 overflow-hidden whitespace-pre text-center font-mono text-[9px] leading-[1.12] tracking-[0.06em] text-foreground select-none"
+            className="m-0 overflow-hidden whitespace-pre text-center font-mono text-[9px] leading-[1.12] tracking-[0.06em] text-foreground/90 select-none"
           >
             {asciiText}
           </pre>
         </div>
-        <div className="flex items-center justify-between px-2 pt-2 font-mono text-[10px] text-muted-foreground">
-          <span className="text-gold">{meta.no}</span>
+        <div className="flex items-center justify-between px-1.5 pt-2 font-mono text-[10px] text-muted-foreground">
+          <span className="text-foreground/80">{meta.no}</span>
           <span>{meta.zh}</span>
         </div>
         {onSelectPlate && (
           <div
-            className="mt-2 grid grid-cols-5 gap-1 rounded-full bg-surface-high/80 p-1"
+            className="mt-2 grid grid-cols-5 gap-1 rounded-lg bg-surface-container p-1"
             role="group"
             aria-label="切换 ASCII 展品"
           >
@@ -207,9 +205,9 @@ export function AsciiArtExhibit({
                   type="button"
                   onClick={() => onSelectPlate(key)}
                   className={cn(
-                    'rounded-full m3-state py-0.5 font-mono text-[9.5px] uppercase',
+                    'rounded-md py-0.5 font-mono text-[10px] uppercase transition-colors',
                     active
-                      ? 'm3-pill-active bg-tonal font-medium text-tonal-foreground shadow-xs'
+                      ? 'bg-card font-medium text-foreground shadow-[var(--elevation-1)]'
                       : 'text-muted-foreground hover:text-foreground'
                   )}
                 >
@@ -225,7 +223,6 @@ export function AsciiArtExhibit({
 
   return (
     <div ref={containerRef} className="w-full">
-      <div className="relative">
       <div
         role="button"
         tabIndex={0}
@@ -244,8 +241,8 @@ export function AsciiArtExhibit({
           const ny = (event.clientY - rect.top) / Math.max(1, rect.height)
           hoverRef.current = { x: nx, y: ny }
           if (!reducedMotion && parallaxRef.current) {
-            const px = ((nx - 0.5) * -6).toFixed(2)
-            const py = ((ny - 0.5) * -4).toFixed(2)
+            const px = ((nx - 0.5) * -4).toFixed(2)
+            const py = ((ny - 0.5) * -3).toFixed(2)
             parallaxRef.current.style.transform = `translate3d(${px}px, ${py}px, 0)`
           }
           if (paused || !shouldAnimate) drawFrame(phaseRef.current)
@@ -257,19 +254,11 @@ export function AsciiArtExhibit({
           }
           if (paused || !shouldAnimate) drawFrame(phaseRef.current)
         }}
-        className="relative flex w-full cursor-pointer select-none justify-center overflow-hidden py-1 outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+        className="ascii-fade-mask relative flex w-full cursor-pointer select-none justify-center overflow-hidden outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
       >
         <div
-          aria-hidden="true"
-          data-mood={activeMood.id}
-          className="ambient-horizon-glow pointer-events-none absolute inset-x-0 top-1/2 -z-10 h-[240px] -translate-y-1/2"
-        />
-        <div
           ref={parallaxRef}
-          className={cn(
-            'w-full transition-transform duration-300 ease-out',
-            isShanshui ? 'scale-[1.012]' : ''
-          )}
+          className="w-full opacity-90 transition-transform duration-300 ease-out"
           style={isShanshui ? undefined : { maxWidth: `${logicalW}px` }}
         >
           <canvas
@@ -280,44 +269,6 @@ export function AsciiArtExhibit({
             className="block h-auto w-full"
           />
         </div>
-      </div>
-
-      {/* 题诗与落款：竖排楷体两句 + 朱砂小印，压在画面右缘的留白里 */}
-      {inscription && (
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute right-0 top-0 hidden h-full w-[132px] items-start justify-end bg-gradient-to-l from-background/80 via-background/45 to-transparent pr-4 pt-3 lg:flex"
-        >
-          <div className="flex flex-col items-center gap-2">
-            <div className="ascii-vertical font-kai text-[13px] leading-[1.95] tracking-[0.34em] text-foreground/85">
-              <p className="m-0">{activeMood.verse[0]}</p>
-              <p className="m-0 ml-3.5">{activeMood.verse[1]}</p>
-            </div>
-            <AsciiSeal text={activeMood.seal} className="opacity-95" />
-          </div>
-        </div>
-      )}
-
-      </div>
-
-      {/* 展品题签：PLATE 号 · 拉丁名 · 中文名，时辰在右 */}
-      <div className="mt-1 flex items-center gap-3 px-1">
-        <AsciiRule
-          label={meta.no}
-          align="left"
-          className="min-w-0 flex-1"
-          labelClassName="text-gold"
-          ornament="❖"
-        />
-        <span className="shrink-0 font-mono text-[10px] tracking-[0.18em] text-ink">
-          {meta.latin.toUpperCase()}
-        </span>
-        <span className="shrink-0 font-kai text-[12px] tracking-[0.2em] text-muted-foreground">
-          {meta.zh}
-        </span>
-        <span className="shrink-0 font-mono text-[10px] tracking-[0.16em] text-gold">
-          {activeMood.label}
-        </span>
       </div>
     </div>
   )
