@@ -35,14 +35,17 @@ describe('M0016_ENSURE_CONVERSATIONS_ARCHIVED_AT', () => {
     expect(colsAfter.some((c) => c.name === 'archived_at')).toBe(true)
 
     const repo = new SqliteConversationRepository(memDb)
-    const created = repo.create({
+    const record = {
       id: 'conv-upgrade-1',
-      botId: 'default',
+      botId: 'bot-default',
       title: '升级后新对话',
       createdAt: '2026-12-12T00:00:00Z',
       updatedAt: '2026-12-12T00:00:00Z'
-    })
-    expect(created.id).toBe('conv-upgrade-1')
-    expect(repo.listByBot('default')).toHaveLength(1)
+    }
+    repo.insert(record)
+    expect(repo.findById(record.id)).toEqual(record)
+    const archivedAt = '2026-12-12T01:00:00Z'
+    expect(repo.setArchived(record.id, archivedAt)).toBe(true)
+    expect(repo.findById(record.id)?.archivedAt).toBe(archivedAt)
   })
 })
