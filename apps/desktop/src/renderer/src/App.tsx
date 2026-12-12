@@ -412,6 +412,22 @@ function App(): React.JSX.Element {
           effectiveTheme={effectiveTheme}
           onToggleTheme={handleToggleTheme}
           workspaceName={workspaceName}
+          workspace={workspace}
+          onSwitchWorkspace={(dir) => {
+            void window.personalAgent
+              .switchWorkspace(dir)
+              .then((r) => applyWorkspaceResult('切换工作区', r))
+          }}
+          onChooseWorkspace={() => {
+            void window.personalAgent
+              .chooseWorkspace()
+              .then((r) => applyWorkspaceResult('切换工作区', r))
+          }}
+          onRemoveWorkspaceBookmark={(dir) => {
+            void window.personalAgent
+              .removeWorkspaceBookmark(dir)
+              .then((r) => applyWorkspaceResult('删除书签', r))
+          }}
         />
         <div className="flex min-h-0 flex-1">
           {activeView !== 'settings' && !sidebarCollapsed && (

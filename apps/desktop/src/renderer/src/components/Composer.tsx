@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ArrowUp, FolderOpen, Paperclip, Plus } from 'lucide-react'
+import { Activity, ArrowUp, Paperclip, Plus } from 'lucide-react'
 import type { BotView } from '../../../shared/ipc-contract'
 import {
   agentEngineLabel,
@@ -99,7 +99,7 @@ export function Composer(props: ComposerProps): React.JSX.Element {
                 onClick={props.onOpenDiagnostics}
                 className="grid size-7 place-items-center rounded-md text-muted-foreground/80 transition-colors hover:bg-surface-container hover:text-foreground"
               >
-                <FolderOpen size={14} />
+                <Activity size={14} />
               </button>
               {onEngineChange && externalEngines.length > 0 ? (
                 <AgentEnginePicker
